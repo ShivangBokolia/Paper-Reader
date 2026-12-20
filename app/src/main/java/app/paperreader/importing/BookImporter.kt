@@ -33,13 +33,13 @@ class BookImporter(
     private val extractor: MetadataExtractor,
     private val covers: CoverGenerator,
     private val clock: () -> Long,
-) {
+) : Importer {
 
     private val booksDir = File(context.filesDir, "books").apply { mkdirs() }
     private val tempDir = File(booksDir, ".tmp").apply { mkdirs() }
     private val coversDir = File(context.filesDir, "covers").apply { mkdirs() }
 
-    suspend fun import(uris: List<Uri>): List<ImportResult> {
+    override suspend fun import(uris: List<Uri>): List<ImportResult> {
         val seenHashes = mutableSetOf<String>()
         return uris.map { uri -> importOne(uri, seenHashes) }
     }

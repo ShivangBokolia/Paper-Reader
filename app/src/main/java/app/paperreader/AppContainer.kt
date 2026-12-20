@@ -1,12 +1,24 @@
 package app.paperreader
 
 import android.content.Context
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import app.paperreader.data.BookRepository
 import app.paperreader.data.PaperDatabase
 import app.paperreader.importing.BookImporter
 import app.paperreader.importing.CoverGenerator
+import app.paperreader.importing.DocumentFileFolderLister
 import app.paperreader.importing.ReadiumMetadataExtractor
+import app.paperreader.importing.WatchedFolder
+
+/**
+ * The single `by preferencesDataStore(...)` delegate for the watched-folder
+ * preference. DataStore requires this to be a top-level property so the
+ * underlying file is only ever opened once per process; constructing a
+ * second `DataStore` for the same file (e.g. from a second `AppContainer`)
+ * throws.
+ */
+private val Context.watchedFolderPrefs by preferencesDataStore(name = "watched_folder")
 
 /**
  * Hand-rolled composition root: constructs and owns the app's singletons so
@@ -31,14 +43,20 @@ class AppContainer(context: Context) {
         clock = { System.currentTimeMillis() },
     )
 
+    val watchedFolder: WatchedFolder = WatchedFolder(
+        prefs = context.watchedFolderPrefs,
+        lister = DocumentFileFolderLister(context),
+        importer = importer,
+        contentResolver = context.contentResolver,
+    )
+
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an
-     * import that never finished (e.g. the process was killed mid-copy).
-     *
-     * Once Task 5's `WatchedFolder` exists, this should also call
-     * `watchedFolder.scanAndImport()` after the sweep.
+     * import that never finished (e.g. the process was killed mid-copy),
+     * then scans the watched folder (if any) for new books.
      */
     suspend fun onAppStart() {
         importer.sweepTempFiles()
+        watchedFolder.scanAndImport()
     }
 }
