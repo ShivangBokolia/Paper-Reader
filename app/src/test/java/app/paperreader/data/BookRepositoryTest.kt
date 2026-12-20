@@ -69,6 +69,18 @@ class BookRepositoryTest {
     }
 
     @Test
+    fun savePositionBelow99Percent_doesNotMarkFinished() = runTest {
+        val book = testBook()
+        repository.insert(book)
+
+        repository.savePosition(book.id, "{}", 0.98f)
+
+        val updated = repository.get(book.id)
+        assertThat(updated).isNotNull()
+        assertThat(updated!!.finished).isFalse()
+    }
+
+    @Test
     fun removeBook_cascadesPosition() = runTest {
         val book = testBook()
         repository.insert(book)

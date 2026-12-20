@@ -1,5 +1,6 @@
 package app.paperreader.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -7,10 +8,12 @@ import kotlinx.coroutines.flow.Flow
  * their saved reading positions.
  *
  * Positions are written immediately on every call to [savePosition] (no
- * batching) so that a killed process never loses more than the position it
- * never saved.
+ * batching), and the position row plus the book's denormalized
+ * progress/lastOpenedAt/finished fields are written in a single database
+ * transaction so that a killed process never leaves them inconsistent with
+ * each other: either both writes land, or neither does.
  */
-class BookRepository(db: PaperDatabase) {
+class BookRepository(private val db: PaperDatabase) {
 
     private val bookDao = db.bookDao()
     private val positionDao = db.positionDao()
@@ -28,13 +31,15 @@ class BookRepository(db: PaperDatabase) {
 
     suspend fun savePosition(bookId: String, locatorJson: String, progress: Float) {
         val now = System.currentTimeMillis()
-        positionDao.upsert(ReadingPosition(bookId = bookId, locatorJson = locatorJson, updatedAt = now))
-        bookDao.updateProgress(
-            id = bookId,
-            progress = progress,
-            lastOpenedAt = now,
-            finished = progress >= 0.99f,
-        )
+        db.withTransaction {
+            positionDao.upsert(ReadingPosition(bookId = bookId, locatorJson = locatorJson, updatedAt = now))
+            bookDao.updateProgress(
+                id = bookId,
+                progress = progress,
+                lastOpenedAt = now,
+                finished = progress >= 0.99f,
+            )
+        }
     }
 
     suspend fun position(bookId: String): String? = positionDao.getLocator(bookId)
