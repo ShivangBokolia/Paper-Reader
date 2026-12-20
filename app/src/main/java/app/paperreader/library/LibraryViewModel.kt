@@ -27,6 +27,7 @@ data class LibraryUiState(
     val sort: LibrarySort = LibrarySort.RECENT,
     val grid: Boolean = true,
     val notice: String? = null,
+    val isRefreshing: Boolean = false,
 )
 
 /**
@@ -110,13 +111,23 @@ class LibraryViewModel(
     fun pickFolder(treeUri: Uri) {
         scope.launch {
             watchedFolder.setFolder(treeUri)
-            scanWatchedFolder()
+            scanWithRefreshingState()
         }
     }
 
     /** Re-scans the watched folder for new books. Also the pull-to-refresh action. */
     fun refresh() {
-        scope.launch { scanWatchedFolder() }
+        scope.launch { scanWithRefreshingState() }
+    }
+
+    /** Wraps [scanWatchedFolder] with [LibraryUiState.isRefreshing], set for the scan's duration. */
+    private suspend fun scanWithRefreshingState() {
+        _state.update { it.copy(isRefreshing = true) }
+        try {
+            scanWatchedFolder()
+        } finally {
+            _state.update { it.copy(isRefreshing = false) }
+        }
     }
 
     private suspend fun scanWatchedFolder() {

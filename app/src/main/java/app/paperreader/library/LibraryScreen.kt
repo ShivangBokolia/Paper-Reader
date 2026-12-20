@@ -59,6 +59,7 @@ import app.paperreader.data.BookFormat
 private val TextBlack = Color(0xFF000000)
 private val SubtleGrey = Color(0xFF777777)
 private val CoverPlaceholderGrey = Color(0xFFCCCCCC)
+private val CardBackground = Color(0xFFEDEAE0)
 
 /** No ripple anywhere on this screen: palette constraint, no Material ripple effects. */
 private object NoIndication : IndicationNodeFactory {
@@ -100,6 +101,9 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
         }
     }
 
+    // Provided around the whole screen body (including the AlertDialog below,
+    // which is a sibling of the Column, not a descendant) so every control on
+    // this screen -- not just the grid/list items -- picks up no ripple.
     CompositionLocalProvider(LocalIndication provides NoIndication) {
         Column(modifier = Modifier.fillMaxSize()) {
             LibraryTopBar(
@@ -128,7 +132,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
             }
 
             PullToRefreshBox(
-                isRefreshing = false,
+                isRefreshing = state.isRefreshing,
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.fillMaxSize(),
             ) {
@@ -159,24 +163,24 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
                 }
             }
         }
-    }
 
-    val removeId = pendingRemoveId
-    if (removeId != null) {
-        AlertDialog(
-            onDismissRequest = { pendingRemoveId = null },
-            title = { Text("Remove from library?") },
-            text = { Text("Highlights and reading position will be deleted.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.remove(removeId)
-                    pendingRemoveId = null
-                }) { Text("Remove", color = TextBlack) }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel", color = TextBlack) }
-            },
-        )
+        val removeId = pendingRemoveId
+        if (removeId != null) {
+            AlertDialog(
+                onDismissRequest = { pendingRemoveId = null },
+                title = { Text("Remove from library?") },
+                text = { Text("Highlights and reading position will be deleted.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.remove(removeId)
+                        pendingRemoveId = null
+                    }) { Text("Remove", color = TextBlack) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel", color = TextBlack) }
+                },
+            )
+        }
     }
 }
 
@@ -294,7 +298,8 @@ private fun FirstLaunchFolderCard(onChooseFolder: () -> Unit, onNotNow: () -> Un
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp)
-            .clip(RoundedCornerShape(4.dp)),
+            .clip(RoundedCornerShape(4.dp))
+            .background(CardBackground),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Pick a folder to watch for new books", color = TextBlack)

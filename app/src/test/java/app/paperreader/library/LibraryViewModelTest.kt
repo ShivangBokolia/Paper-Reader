@@ -16,6 +16,7 @@ import app.paperreader.importing.Importer
 import app.paperreader.importing.WatchedFolder
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -147,6 +148,41 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun refresh_setsIsRefreshingThenClearsOnceScanCompletes() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val gatedImporter = GatedImporter(gate)
+        val treeUri = Uri.parse("content://x/tree")
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = PreferenceDataStoreFactory.create(
+            produceFile = { File(context.filesDir, "test-library-vm-refresh-${System.nanoTime()}.preferences_pb") },
+        )
+        val watchedFolder = WatchedFolder(
+            prefs = prefs,
+            lister = FolderLister { emptyList() },
+            importer = gatedImporter,
+            contentResolver = contentResolver,
+        )
+        watchedFolder.setFolder(treeUri)
+        val viewModel = LibraryViewModel(repo, StubImporter(), watchedFolder, scope = backgroundScope)
+
+        viewModel.state.test {
+            var item = awaitItem()
+            assertThat(item.isRefreshing).isFalse()
+
+            viewModel.refresh()
+
+            while (!item.isRefreshing) item = awaitItem()
+            assertThat(item.isRefreshing).isTrue()
+
+            gate.complete(Unit)
+
+            while (item.isRefreshing) item = awaitItem()
+            assertThat(item.isRefreshing).isFalse()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun toggleGrid_flipsState() = runTest {
         val viewModel = LibraryViewModel(repo, StubImporter(), newWatchedFolder(), scope = backgroundScope)
         val initialGrid = viewModel.state.value.grid
@@ -164,6 +200,14 @@ private class StubImporter(private val resultsToReturn: List<ImportResult> = emp
     override suspend fun import(uris: List<Uri>): List<ImportResult> {
         receivedUris = uris
         return resultsToReturn
+    }
+}
+
+/** Suspends on [gate] before returning, so a test can observe state while a scan is still in flight. */
+private class GatedImporter(private val gate: CompletableDeferred<Unit>) : Importer {
+    override suspend fun import(uris: List<Uri>): List<ImportResult> {
+        gate.await()
+        return emptyList()
     }
 }
 
