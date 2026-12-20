@@ -171,10 +171,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
                 TextButton(onClick = {
                     viewModel.remove(removeId)
                     pendingRemoveId = null
-                }) { Text("Remove") }
+                }) { Text("Remove", color = TextBlack) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel", color = TextBlack) }
             },
         )
     }
@@ -299,8 +299,8 @@ private fun FirstLaunchFolderCard(onChooseFolder: () -> Unit, onNotNow: () -> Un
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Pick a folder to watch for new books", color = TextBlack)
             Row(modifier = Modifier.padding(top = 12.dp)) {
-                TextButton(onClick = onChooseFolder) { Text("Choose folder") }
-                TextButton(onClick = onNotNow) { Text("Not now") }
+                TextButton(onClick = onChooseFolder) { Text("Choose folder", color = TextBlack) }
+                TextButton(onClick = onNotNow) { Text("Not now", color = TextBlack) }
             }
         }
     }
