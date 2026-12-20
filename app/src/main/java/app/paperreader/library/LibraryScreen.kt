@@ -1,0 +1,403 @@
+package app.paperreader.library
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.paperreader.data.Book
+import app.paperreader.data.BookFormat
+
+private val TextBlack = Color(0xFF000000)
+private val SubtleGrey = Color(0xFF777777)
+private val CoverPlaceholderGrey = Color(0xFFCCCCCC)
+
+/** No ripple anywhere on this screen: palette constraint, no Material ripple effects. */
+private object NoIndication : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = object : Modifier.Node() {}
+    override fun equals(other: Any?): Boolean = other === this
+    override fun hashCode(): Int = System.identityHashCode(this)
+}
+
+/**
+ * The library (home) screen: grid or list of the user's books, filter and
+ * sort controls, add/remove, and the watched-folder prompt and notices.
+ *
+ * [onOpenBook] navigates to the reader for an EPUB. PDFs don't navigate yet
+ * (PDF reading arrives in a later plan); tapping one just shows a notice.
+ */
+@Composable
+fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
+    val state by viewModel.state.collectAsState()
+    val folderUri by viewModel.folderUri.collectAsState()
+
+    var pendingRemoveId by remember { mutableStateOf<String?>(null) }
+    var dismissedNotice by remember { mutableStateOf<String?>(null) }
+    var folderCardDismissed by remember { mutableStateOf(false) }
+
+    val addBooksLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris -> viewModel.addBooks(uris) }
+
+    val pickFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? -> uri?.let { viewModel.pickFolder(it) } }
+
+    fun onBookTapped(book: Book) {
+        if (book.format == BookFormat.PDF) {
+            dismissedNotice = null // force the notice bar to re-show even if the same text was dismissed before
+            viewModel.showPdfComingSoonNotice()
+        } else {
+            onOpenBook(book.id)
+        }
+    }
+
+    CompositionLocalProvider(LocalIndication provides NoIndication) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            LibraryTopBar(
+                grid = state.grid,
+                onToggleGrid = viewModel::toggleGrid,
+                onPickFolder = { pickFolderLauncher.launch(null) },
+                onRefresh = viewModel::refresh,
+            )
+            LibraryFilterRow(
+                filter = state.filter,
+                sort = state.sort,
+                onFilterChange = viewModel::setFilter,
+                onSortChange = viewModel::setSort,
+            )
+
+            if (folderUri == null && !folderCardDismissed) {
+                FirstLaunchFolderCard(
+                    onChooseFolder = { pickFolderLauncher.launch(null) },
+                    onNotNow = { folderCardDismissed = true },
+                )
+            }
+
+            val notice = state.notice
+            if (notice != null && notice != dismissedNotice) {
+                NoticeBar(text = notice, onDismiss = { dismissedNotice = notice })
+            }
+
+            PullToRefreshBox(
+                isRefreshing = false,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (state.grid) {
+                        LibraryGrid(
+                            books = state.books,
+                            onTap = ::onBookTapped,
+                            onLongPress = { pendingRemoveId = it.id },
+                        )
+                    } else {
+                        LibraryList(
+                            books = state.books,
+                            onTap = ::onBookTapped,
+                            onLongPress = { pendingRemoveId = it.id },
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { addBooksLauncher.launch(arrayOf("application/epub+zip", "application/pdf")) },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(24.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextBlack),
+                    ) {
+                        Text("+ Add books")
+                    }
+                }
+            }
+        }
+    }
+
+    val removeId = pendingRemoveId
+    if (removeId != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRemoveId = null },
+            title = { Text("Remove from library?") },
+            text = { Text("Highlights and reading position will be deleted.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.remove(removeId)
+                    pendingRemoveId = null
+                }) { Text("Remove") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+@Composable
+private fun LibraryTopBar(
+    grid: Boolean,
+    onToggleGrid: () -> Unit,
+    onPickFolder: () -> Unit,
+    onRefresh: () -> Unit,
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Paper Reader",
+            color = TextBlack,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onToggleGrid) {
+            Text(text = if (grid) "≡" else "⊞", color = TextBlack)
+        }
+        Box {
+            TextButton(onClick = { menuExpanded = true }) {
+                Text(text = "⋮", color = TextBlack)
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("Books folder…") },
+                    onClick = {
+                        menuExpanded = false
+                        onPickFolder()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Refresh") },
+                    onClick = {
+                        menuExpanded = false
+                        onRefresh()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryFilterRow(
+    filter: LibraryFilter,
+    sort: LibrarySort,
+    onFilterChange: (LibraryFilter) -> Unit,
+    onSortChange: (LibrarySort) -> Unit,
+) {
+    var sortMenuExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterLabel(text = "All", selected = filter == LibraryFilter.ALL, onClick = { onFilterChange(LibraryFilter.ALL) })
+        FilterLabel(text = "Books", selected = filter == LibraryFilter.BOOKS, onClick = { onFilterChange(LibraryFilter.BOOKS) })
+        FilterLabel(
+            text = "Documents",
+            selected = filter == LibraryFilter.DOCUMENTS,
+            onClick = { onFilterChange(LibraryFilter.DOCUMENTS) },
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        Box {
+            TextButton(onClick = { sortMenuExpanded = true }) {
+                Text(text = "${sortLabel(sort)} ▾", color = TextBlack)
+            }
+            DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
+                LibrarySort.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(sortLabel(option)) },
+                        onClick = {
+                            sortMenuExpanded = false
+                            onSortChange(option)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun sortLabel(sort: LibrarySort): String = when (sort) {
+    LibrarySort.RECENT -> "Recent"
+    LibrarySort.TITLE -> "Title"
+    LibrarySort.AUTHOR -> "Author"
+    LibrarySort.DATE_ADDED -> "Date added"
+}
+
+@Composable
+private fun FilterLabel(text: String, selected: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick) {
+        Text(
+            text = text,
+            color = TextBlack,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+private fun FirstLaunchFolderCard(onChooseFolder: () -> Unit, onNotNow: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp)
+            .clip(RoundedCornerShape(4.dp)),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Pick a folder to watch for new books", color = TextBlack)
+            Row(modifier = Modifier.padding(top = 12.dp)) {
+                TextButton(onClick = onChooseFolder) { Text("Choose folder") }
+                TextButton(onClick = onNotNow) { Text("Not now") }
+            }
+        }
+    }
+}
+
+/** A plain one-line text bar, deliberately not styled as a Material Snackbar. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NoticeBar(text: String, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .combinedClickable(onClick = onDismiss),
+    ) {
+        Text(text = text, color = TextBlack)
+    }
+}
+
+@Composable
+private fun LibraryGrid(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit) {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(140.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(books, key = { it.id }) { book ->
+            BookGridItem(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BookGridItem(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) {
+    Column(modifier = Modifier.combinedClickable(onClick = onTap, onLongClick = onLongPress)) {
+        BookCover(book = book, modifier = Modifier.fillMaxWidth().aspectRatio(0.7f))
+        Text(
+            text = progressLabel(book),
+            color = SubtleGrey,
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun LibraryList(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit) {
+    LazyColumn(modifier = Modifier.fillMaxSize()) {
+        items(books, key = { it.id }) { book ->
+            BookListRow(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onTap, onLongClick = onLongPress)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BookCover(book = book, modifier = Modifier.width(48.dp).aspectRatio(0.7f))
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(text = book.title, color = TextBlack)
+            Text(text = book.author, color = SubtleGrey)
+        }
+        Text(text = progressLabel(book), color = SubtleGrey)
+    }
+}
+
+/** The book's generated or extracted cover, or a plain grey placeholder if it has none (or failed to decode). */
+@Composable
+private fun BookCover(book: Book, modifier: Modifier = Modifier) {
+    val coverPath = book.coverPath
+    val bitmap = remember(coverPath) { coverPath?.let { decodeBitmapOrNull(it) } }
+
+    Box(modifier = modifier.clip(RoundedCornerShape(2.dp))) {
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = book.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(CoverPlaceholderGrey),
+            )
+        }
+    }
+}
+
+private fun decodeBitmapOrNull(path: String): Bitmap? = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
