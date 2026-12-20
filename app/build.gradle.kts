@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -59,9 +60,9 @@ dependencies {
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
-    // Room's annotation processor is intentionally omitted until Room entities exist
-    // (no @Database/@Entity yet). AGP 9's built-in Kotlin support is incompatible with
-    // the kapt plugin; this will move to KSP once a schema is introduced.
+    // AGP 9's built-in Kotlin support is incompatible with the kapt plugin, so Room's
+    // annotation processor is wired up via KSP instead.
+    ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.datastore.preferences)
 
@@ -82,4 +83,9 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.androidx.compose.bom))
+}
+
+ksp {
+    // Room exports its database schema history here for migration testing.
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
