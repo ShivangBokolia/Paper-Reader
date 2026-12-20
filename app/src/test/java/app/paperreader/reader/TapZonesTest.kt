@@ -40,7 +40,7 @@ class TapZonesTest {
 
     @Test
     fun boundaryAtOneThird_isNext() {
-        val x = 1.0f  // x = w/3, so at exactly the boundary
+        val x = 1f / 3f  // x = w/3, so at exactly the boundary
         val y = 0.5f
         val width = 300f
         val height = 100f
