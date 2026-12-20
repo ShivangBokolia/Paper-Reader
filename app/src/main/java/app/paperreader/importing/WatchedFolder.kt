@@ -37,27 +37,29 @@ interface FolderLister {
 /**
  * Real [FolderLister] backed by the Storage Access Framework. Confirms the
  * app still holds a persisted read grant for the tree before touching it,
- * since [DocumentFile] calls against a revoked or gone tree throw rather than
- * returning an empty result.
+ * but that check alone isn't a guarantee: [DocumentFile] calls (including
+ * [DocumentFile.fromTreeUri] and `isDirectory`, not just `listFiles`) can
+ * still throw if the tree was just revoked or the backing storage (e.g. an
+ * SD card) was removed. The whole body runs under one [runCatching] so any
+ * such throw becomes a `null` return, matching this interface's contract,
+ * rather than propagating out of [WatchedFolder.scanAndImport] uncaught.
  */
 class DocumentFileFolderLister(private val context: Context) : FolderLister {
 
-    override fun list(treeUri: Uri): List<Pair<Uri, String>>? {
+    override fun list(treeUri: Uri): List<Pair<Uri, String>>? = runCatching {
         val hasReadPermission = context.contentResolver.persistedUriPermissions.any {
             it.uri == treeUri && it.isReadPermission
         }
-        if (!hasReadPermission) return null
+        if (!hasReadPermission) return@runCatching null
 
-        val tree = DocumentFile.fromTreeUri(context, treeUri) ?: return null
-        if (!tree.isDirectory) return null
+        val tree = DocumentFile.fromTreeUri(context, treeUri) ?: return@runCatching null
+        if (!tree.isDirectory) return@runCatching null
 
-        return runCatching {
-            tree.listFiles().mapNotNull { file ->
-                val name = file.name ?: return@mapNotNull null
-                file.uri to name
-            }
-        }.getOrNull()
-    }
+        tree.listFiles().mapNotNull { file ->
+            val name = file.name ?: return@mapNotNull null
+            file.uri to name
+        }
+    }.getOrNull()
 }
 
 /** The result of a single [WatchedFolder.scanAndImport] call. */

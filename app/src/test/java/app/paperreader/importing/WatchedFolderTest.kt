@@ -2,6 +2,7 @@ package app.paperreader.importing
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
@@ -122,5 +123,52 @@ private class RecordingImporter : Importer {
     override suspend fun import(uris: List<Uri>): List<ImportResult> {
         receivedUris += uris
         return resultToReturn
+    }
+}
+
+/**
+ * Covers the real [DocumentFileFolderLister], specifically that it never lets
+ * an exception escape [FolderLister.list] -- not even from framework calls
+ * ([DocumentFile.fromTreeUri], `isDirectory`) that happen before the
+ * `listFiles()` call.
+ */
+@RunWith(RobolectricTestRunner::class)
+class DocumentFileFolderListerTest {
+
+    private lateinit var context: Context
+    private lateinit var lister: DocumentFileFolderLister
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        lister = DocumentFileFolderLister(context)
+    }
+
+    @Test
+    fun list_withoutPersistedPermission_returnsNull() {
+        val treeUri = Uri.parse("content://com.example.provider/tree/folder")
+
+        assertThat(lister.list(treeUri)).isNull()
+    }
+
+    @Test
+    fun list_withMalformedTreeUri_returnsNullInsteadOfThrowing() {
+        // Missing the required "/tree/..." path shape, so
+        // DocumentsContract.getTreeDocumentId (called inside
+        // DocumentFile.fromTreeUri, before listFiles()) throws
+        // IllegalArgumentException for this URI. The persisted-permission
+        // check alone can't catch this: Robolectric's shadow records the
+        // grant without validating URI shape, matching how a grant for a
+        // tree that's since become invalid (revoked/storage removed) would
+        // look from this method's point of view.
+        val malformedTreeUri = Uri.parse("content://com.example.provider/documents/not-a-tree")
+        context.contentResolver.takePersistableUriPermission(
+            malformedTreeUri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
+
+        val result = lister.list(malformedTreeUri)
+
+        assertThat(result).isNull()
     }
 }
