@@ -1,7 +1,7 @@
 package app.paperreader.reader
 
+import com.google.common.truth.Truth.assertThat
 import org.junit.Test
-import kotlin.test.assertEquals
 
 class TapZonesTest {
 
@@ -13,7 +13,7 @@ class TapZonesTest {
         val height = 100f
 
         val action = tapAction(x * width, y * height, width, height)
-        assertEquals(TapAction.TOGGLE_MENU, action)
+        assertThat(action).isEqualTo(TapAction.TOGGLE_MENU)
     }
 
     @Test
@@ -24,7 +24,7 @@ class TapZonesTest {
         val height = 100f
 
         val action = tapAction(x * width, y * height, width, height)
-        assertEquals(TapAction.PREVIOUS, action)
+        assertThat(action).isEqualTo(TapAction.PREVIOUS)
     }
 
     @Test
@@ -35,7 +35,7 @@ class TapZonesTest {
         val height = 100f
 
         val action = tapAction(x * width, y * height, width, height)
-        assertEquals(TapAction.NEXT, action)
+        assertThat(action).isEqualTo(TapAction.NEXT)
     }
 
     @Test
@@ -46,6 +46,6 @@ class TapZonesTest {
         val height = 100f
 
         val action = tapAction(x * width, y * height, width, height)
-        assertEquals(TapAction.NEXT, action)
+        assertThat(action).isEqualTo(TapAction.NEXT)
     }
 }
