@@ -19,6 +19,7 @@ turbine = "1.2.1"
 androidxTestCore = "1.7.0"
 desugarJdkLibs = "2.1.5"
 material = "1.13.0"
+fragmentCompose = "1.8.9"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -48,6 +49,7 @@ turbine = { group = "app.cash.turbine", name = "turbine", version.ref = "turbine
 androidx-test-core = { group = "androidx.test", name = "core", version.ref = "androidxTestCore" }
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+androidx-fragment-compose = { group = "androidx.fragment", name = "fragment-compose", version.ref = "fragmentCompose" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

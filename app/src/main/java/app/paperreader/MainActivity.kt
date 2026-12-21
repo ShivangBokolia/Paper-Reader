@@ -1,19 +1,16 @@
 package app.paperreader
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -21,11 +18,17 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.paperreader.library.LibraryScreen
 import app.paperreader.library.LibraryViewModel
+import app.paperreader.reader.ReaderScreen
 
 private val PageBackground = Color(0xFFF7F5EF)
-private val TextBlack = Color(0xFF000000)
 
-class MainActivity : ComponentActivity() {
+/**
+ * Hosts the Compose UI. This must be a [FragmentActivity] (not a plain `ComponentActivity`):
+ * [ReaderScreen] hosts Readium's `EpubNavigatorFragment` via `androidx.fragment.compose`'s
+ * `AndroidFragment`, which resolves its `FragmentManager` by walking up to the nearest
+ * `FragmentActivity` and throws `IllegalStateException` if it doesn't find one.
+ */
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as PaperReaderApp).container
@@ -61,17 +64,14 @@ private fun PaperReaderNavHost(container: AppContainer) {
                     arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
                 ) { backStackEntry ->
                     val bookId = backStackEntry.arguments?.getString("bookId").orEmpty()
-                    ReaderScreenPlaceholder(bookId)
+                    ReaderScreen(
+                        bookId = bookId,
+                        repo = container.books,
+                        opener = container.publicationOpener::open,
+                        onBack = { navController.popBackStack() },
+                    )
                 }
             }
         }
-    }
-}
-
-/** Placeholder for Task 8's real reader screen. */
-@Composable
-private fun ReaderScreenPlaceholder(bookId: String) {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(text = "Reader: $bookId", color = TextBlack)
     }
 }

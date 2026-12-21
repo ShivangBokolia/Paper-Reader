@@ -10,6 +10,7 @@ import app.paperreader.importing.CoverGenerator
 import app.paperreader.importing.DocumentFileFolderLister
 import app.paperreader.importing.ReadiumMetadataExtractor
 import app.paperreader.importing.WatchedFolder
+import app.paperreader.reader.ReadiumPublicationOpener
 
 /**
  * The single `by preferencesDataStore(...)` delegate for the watched-folder
@@ -49,6 +50,9 @@ class AppContainer(context: Context) {
         importer = importer,
         contentResolver = context.contentResolver,
     )
+
+    /** Opens a book's file as a Readium [org.readium.r2.shared.publication.Publication] for the reader screen. */
+    val publicationOpener: ReadiumPublicationOpener = ReadiumPublicationOpener(context)
 
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an

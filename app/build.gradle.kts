@@ -71,6 +71,7 @@ dependencies {
     implementation(libs.readium.shared)
     implementation(libs.readium.streamer)
     implementation(libs.readium.navigator)
+    implementation(libs.androidx.fragment.compose)
 
     implementation(libs.kotlinx.coroutines.android)
 
