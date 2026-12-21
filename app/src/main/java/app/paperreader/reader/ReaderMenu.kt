@@ -21,12 +21,11 @@ private val TextBlack = Color(0xFF000000)
  * The reader's top bar: shown only while [visible], with no appear/disappear animation (an
  * instant show/hide, matching the instant page turns elsewhere in the reader).
  *
- * "‹ Library" goes back to the library; the book title is centred; "Aa" is a placeholder for the
- * font/appearance panel that [app.paperreader.reader] doesn't build yet (Task 9's job) -- tapping
- * it does nothing for now.
+ * "‹ Library" goes back to the library; the book title is centred; "Aa" calls [onAaClick], which
+ * [ReaderScreen] wires to toggle [AaPanel]'s visibility.
  */
 @Composable
-fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit) {
+fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit, onAaClick: () -> Unit) {
     if (!visible) return
 
     Box(
@@ -54,7 +53,8 @@ fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit) {
             color = TextBlack,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp),
+                .padding(end = 16.dp)
+                .clickable(onClick = onAaClick),
         )
     }
 }

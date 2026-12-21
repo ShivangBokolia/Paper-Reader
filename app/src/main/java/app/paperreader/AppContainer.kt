@@ -10,6 +10,7 @@ import app.paperreader.importing.CoverGenerator
 import app.paperreader.importing.DocumentFileFolderLister
 import app.paperreader.importing.ReadiumMetadataExtractor
 import app.paperreader.importing.WatchedFolder
+import app.paperreader.reader.ReaderSettingsStore
 import app.paperreader.reader.ReadiumPublicationOpener
 
 /**
@@ -20,6 +21,9 @@ import app.paperreader.reader.ReadiumPublicationOpener
  * throws.
  */
 private val Context.watchedFolderPrefs by preferencesDataStore(name = "watched_folder")
+
+/** Same one-per-process rule as [watchedFolderPrefs], for the reader's "Aa" display settings. */
+private val Context.readerSettingsPrefs by preferencesDataStore(name = "reader_settings")
 
 /**
  * Hand-rolled composition root: constructs and owns the app's singletons so
@@ -53,6 +57,9 @@ class AppContainer(context: Context) {
 
     /** Opens a book's file as a Readium [org.readium.r2.shared.publication.Publication] for the reader screen. */
     val publicationOpener: ReadiumPublicationOpener = ReadiumPublicationOpener(context)
+
+    /** Persists the reader's "Aa" display settings (font, size, spacing, margins, align, orientation). */
+    val settings: ReaderSettingsStore = ReaderSettingsStore(context.readerSettingsPrefs)
 
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an

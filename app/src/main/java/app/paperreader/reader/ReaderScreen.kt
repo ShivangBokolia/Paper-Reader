@@ -3,6 +3,7 @@
 package app.paperreader.reader
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,11 +31,14 @@ import androidx.fragment.compose.AndroidFragment
 import app.paperreader.data.BookRepository
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
-import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.epub.css.FontStyle
+import org.readium.r2.navigator.epub.css.FontWeight
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
+import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
@@ -47,7 +52,9 @@ private val FooterGrey = Color(0xFF999999)
  * The reader screen: opens [bookId] via [viewModel] and, once loaded, hosts Readium's
  * [EpubNavigatorFragment]. Tap zones (see [tapAction]) drive instant page turns and the
  * top [ReaderMenu]; the current locator is saved on every change so a killed process resumes on
- * the same page.
+ * the same page. [settings] backs the "Aa" panel: every change is persisted there and reactively
+ * pushed onto the navigator (see [EpubNavigatorHost]'s `LaunchedEffect`) and, for
+ * [ReaderSettings.orientation], onto the host [Activity] (see [OrientationLockEffect]).
  *
  * The host [Activity] must be an `androidx.fragment.app.FragmentActivity` -- `AndroidFragment`
  * resolves its `FragmentManager` by walking up from the composition's view to the nearest
@@ -58,14 +65,18 @@ fun ReaderScreen(
     bookId: String,
     repo: BookRepository,
     opener: suspend (File) -> Result<Publication>,
+    settings: ReaderSettingsStore,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope) }
     val state by viewModel.state.collectAsState()
     val menuVisible by viewModel.menuVisible.collectAsState()
+    val readerSettings by settings.settings.collectAsState(initial = ReaderSettings())
+    var aaPanelVisible by remember { mutableStateOf(false) }
 
     ImmersiveMode()
+    OrientationLockEffect(readerSettings.orientation)
 
     Box(modifier = Modifier.fillMaxSize()) {
         when (val current = state) {
@@ -75,14 +86,38 @@ fun ReaderScreen(
                 color = TextBlack,
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
             )
-            is ReaderState.Ready -> EpubNavigatorHost(ready = current, viewModel = viewModel)
+            is ReaderState.Ready -> {
+                ClosePublicationOnDispose(current.publication)
+                EpubNavigatorHost(ready = current, viewModel = viewModel, readerSettings = readerSettings)
+            }
         }
 
         ReaderMenu(
             visible = menuVisible,
             title = (state as? ReaderState.Ready)?.title.orEmpty(),
             onBack = onBack,
+            onAaClick = { aaPanelVisible = !aaPanelVisible },
         )
+
+        AaPanel(
+            visible = aaPanelVisible,
+            settings = readerSettings,
+            onSettingsChange = { next -> scope.launch { settings.update { next } } },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+}
+
+/**
+ * Closes [publication] (releasing whatever file handles/streams the Readium streamer opened for
+ * it) when this leaves composition -- i.e. when the reader screen is left, or a new [Publication]
+ * replaces this one. Without this, every Library -> Reader navigation opens a fresh
+ * [Publication] that's never released.
+ */
+@Composable
+private fun ClosePublicationOnDispose(publication: Publication) {
+    DisposableEffect(publication) {
+        onDispose { publication.close() }
     }
 }
 
@@ -102,9 +137,45 @@ private fun ImmersiveMode() {
 }
 
 /**
+ * Applies [orientation] to the host [Activity] while the reader screen is open, and restores
+ * whatever the activity's orientation was *before* the reader ever touched it when the reader
+ * screen leaves composition.
+ *
+ * These are deliberately two separate effects: the restore-on-exit [DisposableEffect] is keyed on
+ * [Unit] so it captures the true original exactly once and only ever runs its `onDispose` on
+ * final exit; a lock change (e.g. Auto -> Portrait -> Landscape) must not re-capture "original" as
+ * whatever the previous lock was, or exiting would restore the second-to-last lock instead of the
+ * activity's real starting orientation. [SideEffect] (not keyed, runs after every recomposition)
+ * applies the current lock -- cheap and idempotent, so re-running it on unrelated recompositions
+ * is harmless.
+ */
+@Composable
+private fun OrientationLockEffect(orientation: OrientationLock) {
+    val activity = LocalView.current.context as? Activity
+
+    DisposableEffect(Unit) {
+        val original = activity?.requestedOrientation
+        onDispose {
+            activity?.requestedOrientation = original ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    SideEffect {
+        activity?.requestedOrientation = when (orientation) {
+            OrientationLock.AUTO -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            OrientationLock.PORTRAIT -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            OrientationLock.LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+    }
+}
+
+/**
  * Hosts the [EpubNavigatorFragment] via `AndroidFragment`, replays [ReaderViewModel.pageTurns]
  * onto it as instant (non-animated) page turns, forwards every locator change back to the view
- * model, dispatches taps through [tapAction], and shows the "Loc X · N%" footer.
+ * model, dispatches taps through [tapAction], shows the "Loc X · N%" footer, and reactively pushes
+ * [readerSettings] onto the navigator (`submitPreferences`) -- both the first time it's ready
+ * (applying whatever was persisted) and on every later change (e.g. an [AaPanel] tap, once that
+ * change round-trips through [ReaderSettingsStore] and the settings flow re-emits).
  *
  * [EpubNavigatorFragment] has no no-arg constructor, so the default `FragmentFactory` that
  * `AndroidFragment` would otherwise use can't create it. Compose's `remember` runs during
@@ -113,7 +184,7 @@ private fun ImmersiveMode() {
  * block here is guaranteed to land before that instantiation happens.
  */
 @Composable
-private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewModel) {
+private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewModel, readerSettings: ReaderSettings) {
     val view = LocalView.current
     var fragment by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var footerLocator by remember { mutableStateOf(ready.initialLocator) }
@@ -121,11 +192,11 @@ private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewMod
     val factory = remember(ready.publication) {
         EpubNavigatorFactory(ready.publication).createFragmentFactory(
             initialLocator = ready.initialLocator,
-            initialPreferences = EpubPreferences(scroll = false),
+            initialPreferences = readerSettings.toEpubPreferences(),
             listener = object : EpubNavigatorFragment.Listener {
                 override fun onExternalLinkActivated(url: AbsoluteUrl) = Unit
             },
-            configuration = EpubNavigatorFragment.Configuration(),
+            configuration = epubFontConfiguration(),
         )
     }
     remember(factory) {
@@ -146,6 +217,10 @@ private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewMod
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp),
             )
         }
+    }
+
+    LaunchedEffect(fragment, readerSettings) {
+        fragment?.submitPreferences(readerSettings.toEpubPreferences())
     }
 
     LaunchedEffect(fragment) {
@@ -192,4 +267,45 @@ private fun footerText(locator: Locator): String {
     val location = locator.locations.position?.toString() ?: "–"
     val percent = ((locator.locations.totalProgression ?: 0.0) * 100).roundToInt()
     return "Loc $location · $percent%"
+}
+
+/**
+ * Serves the four bundled font families (see `app/src/main/assets/fonts`) to EPUB resources --
+ * `servedAssets` opts every asset under `fonts/` into being reachable from the navigator's
+ * WebView, and each [org.readium.r2.navigator.epub.css.MutableFontFamilyDeclaration] registers
+ * that family's regular/italic/bold faces as `@font-face` rules. The CSS family name passed to
+ * [FontFamily] here must match [ReaderFont.family] exactly, since that's the string
+ * [ReaderSettings.toEpubPreferences] puts into `EpubPreferences.fontFamily` -- a mismatch would
+ * have the navigator silently fall back to the publication's own font instead of ours.
+ */
+private fun epubFontConfiguration(): EpubNavigatorFragment.Configuration =
+    EpubNavigatorFragment.Configuration(servedAssets = listOf("fonts/.*")).apply {
+        declareFont(cssFamily = "Literata", regular = "Literata-Regular.ttf", italic = "Literata-Italic.ttf", bold = "Literata-Bold.ttf")
+        declareFont(
+            cssFamily = "Source Serif 4",
+            regular = "SourceSerif4-Regular.ttf",
+            italic = "SourceSerif4-Italic.ttf",
+            bold = "SourceSerif4-Bold.ttf",
+        )
+        declareFont(cssFamily = "Inter", regular = "Inter-Regular.ttf", italic = "Inter-Italic.ttf", bold = "Inter-Bold.ttf")
+        declareFont(
+            cssFamily = "OpenDyslexic",
+            regular = "OpenDyslexic-Regular.otf",
+            italic = "OpenDyslexic-Italic.otf",
+            bold = "OpenDyslexic-Bold.otf",
+        )
+    }
+
+private fun EpubNavigatorFragment.Configuration.declareFont(cssFamily: String, regular: String, italic: String, bold: String) {
+    addFontFamilyDeclaration(FontFamily(cssFamily)) {
+        addFontFace { addSource("fonts/$regular") }
+        addFontFace {
+            setFontStyle(FontStyle.ITALIC)
+            addSource("fonts/$italic")
+        }
+        addFontFace {
+            setFontWeight(FontWeight.BOLD)
+            addSource("fonts/$bold")
+        }
+    }
 }
