@@ -21,6 +21,10 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            // No release keystore for this personal, sideload-only app (per the PRD's
+            // Distribution NFR). Sign with the debug cert so assembleRelease produces an
+            // installable APK rather than an unsigned one.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

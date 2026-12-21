@@ -30,18 +30,28 @@ cached UP-TO-DATE results, with the following outcome:
   - 1 `OldTargetApi`, 1 `AndroidGradlePluginVersion`, 1 `DataExtractionRules`
   - No errors; nothing blocking.
 - **Release assemble** (`assembleRelease`): succeeded, producing
-  `app/build/outputs/apk/release/app-release-unsigned.apk` (47 MB).
-  **Caveat**: this APK is genuinely *unsigned* (`apksigner verify` reports
-  "DOES NOT VERIFY ... Missing META-INF/MANIFEST.MF"), not debug-signed —
-  `app/build.gradle.kts`'s `release` build type has no `signingConfig`. An
-  unsigned APK cannot be `adb install`ed as-is. The brief's "debug-signed is
-  fine for sideloading" allowance was satisfied instead by using
-  `app/build/outputs/apk/debug/app-debug.apk` (61 MB, confirmed signed with
-  the `Android Debug` cert via `apksigner verify --print-certs`) for the
-  on-device walkthrough below. This is a real gap worth a follow-up (wire
-  `signingConfig = signingConfigs.getByName("debug")` onto the release build
-  type, or produce a proper release keystore), not fixed in this
-  verification-only task.
+  `app/build/outputs/apk/release/app-release.apk` (47 MB).
+  `app/build.gradle.kts`'s `release` build type was initially found with no
+  `signingConfig` at all, which made `assembleRelease` emit a genuinely
+  *unsigned* APK (`apksigner verify` → "DOES NOT VERIFY ... Missing
+  META-INF/MANIFEST.MF") — failing this task's own acceptance bar of
+  "release APK built, debug-signed is fine for sideloading". This has since
+  been **fixed**: `release` now sets
+  `signingConfig = signingConfigs.getByName("debug")` (this is a personal,
+  sideload-only app per the PRD's Distribution NFR, with no release
+  keystore planned). After the fix, a clean `assembleRelease` produces
+  `app-release.apk` (note the APK dropped the `-unsigned` suffix once
+  signed), confirmed properly debug-signed:
+  ```
+  $ apksigner verify --print-certs app-release.apk
+  Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
+  Signer #1 certificate SHA-256 digest: e14b8d9...e6dade
+  ```
+  — the same debug certificate as `app-debug.apk`. The release APK was then
+  installed directly onto the real Tab S5e (`adb install -r
+  app-release.apk` → `Success`) and launched cleanly
+  (`app.paperreader/.MainActivity` resumed, no crash in logcat), confirming
+  it is now genuinely installable, not just buildable.
 
 ## Step 2: Device walkthrough
 
@@ -179,10 +189,9 @@ individual rows in that specific system picker.
   runs even on unmodified code). It did not reproduce across 5 consecutive
   runs in this session, which is consistent with "intermittent" but does not
   clear it — worth a dedicated fix pass, not blocking this milestone.
-- **Release APK signing**: `assembleRelease` produces a genuinely unsigned
-  APK (see Step 1), not a debug-signed one. Worth wiring a signing config so
-  `assembleRelease` output is directly sideloadable without a manual signing
-  step.
+- ~~**Release APK signing**~~: fixed in this task (see Step 1) —
+  `assembleRelease` now produces a debug-signed, directly installable
+  `app-release.apk`.
 
 ## Overall
 
