@@ -4,11 +4,13 @@ package app.paperreader.reader
 
 import android.app.Activity
 import android.content.pm.ActivityInfo
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -29,6 +31,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.compose.AndroidFragment
 import app.paperreader.data.BookRepository
+import app.paperreader.ui.NoIndication
 import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -78,33 +81,39 @@ fun ReaderScreen(
     ImmersiveMode()
     OrientationLockEffect(readerSettings.orientation)
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        when (val current = state) {
-            is ReaderState.Loading -> Unit
-            is ReaderState.Error -> Text(
-                text = current.message,
-                color = TextBlack,
-                modifier = Modifier.align(Alignment.Center).padding(24.dp),
-            )
-            is ReaderState.Ready -> {
-                ClosePublicationOnDispose(current.publication)
-                EpubNavigatorHost(ready = current, viewModel = viewModel, readerSettings = readerSettings)
+    // Same global constraint as LibraryScreen ("No accent colour, no ripples, no elevation"),
+    // provided around the whole screen body so every clickable rendered inside the reader --
+    // the "‹ Library"/"Aa" taps in ReaderMenu, the AaPanel's OptionChips, and anything added
+    // to the reader later -- picks up no ripple instead of MaterialTheme's default.
+    CompositionLocalProvider(LocalIndication provides NoIndication) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            when (val current = state) {
+                is ReaderState.Loading -> Unit
+                is ReaderState.Error -> Text(
+                    text = current.message,
+                    color = TextBlack,
+                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                )
+                is ReaderState.Ready -> {
+                    ClosePublicationOnDispose(current.publication)
+                    EpubNavigatorHost(ready = current, viewModel = viewModel, readerSettings = readerSettings)
+                }
             }
+
+            ReaderMenu(
+                visible = menuVisible,
+                title = (state as? ReaderState.Ready)?.title.orEmpty(),
+                onBack = onBack,
+                onAaClick = { aaPanelVisible = !aaPanelVisible },
+            )
+
+            AaPanel(
+                visible = aaPanelVisible,
+                settings = readerSettings,
+                onSettingsChange = { next -> scope.launch { settings.update { next } } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
-
-        ReaderMenu(
-            visible = menuVisible,
-            title = (state as? ReaderState.Ready)?.title.orEmpty(),
-            onBack = onBack,
-            onAaClick = { aaPanelVisible = !aaPanelVisible },
-        )
-
-        AaPanel(
-            visible = aaPanelVisible,
-            settings = readerSettings,
-            onSettingsChange = { next -> scope.launch { settings.update { next } } },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 

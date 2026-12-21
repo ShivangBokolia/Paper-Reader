@@ -75,8 +75,7 @@ class BookImporter(
         seenHashes += hash
 
         val finalFile = File(booksDir, "$hash.${format.extension}")
-        tempFile.copyTo(finalFile, overwrite = true)
-        tempFile.delete()
+        moveToFinalLocation(tempFile, finalFile)
 
         val title = metadata.title ?: fileNameWithoutExtension(fileName)
         val author = metadata.author ?: UNKNOWN_AUTHOR
@@ -99,6 +98,25 @@ class BookImporter(
         repo.insert(book)
 
         return ImportResult.Imported(book)
+    }
+
+    /**
+     * Moves [tempFile] to [finalFile]. `renameTo` is a single atomic filesystem operation on the
+     * normal path -- `.tmp` and the books dir are both under [booksDir], so this is a rename
+     * within one filesystem, not a cross-filesystem move -- which is what actually gives the
+     * "process killed mid-import leaves no half-copied file" guarantee: there's no window where
+     * [finalFile] exists but is incomplete, unlike copy-then-delete.
+     *
+     * Falls back to copy+delete only if `renameTo` returns `false`, which can happen across
+     * filesystems or on some Android storage configurations; this path is not atomic, but by the
+     * time it runs [tempFile] is already fully written and hashed, so the worst case is the same
+     * as before this fix (an orphaned temp file if killed mid-copy), not a new regression.
+     */
+    private fun moveToFinalLocation(tempFile: File, finalFile: File) {
+        if (finalFile.exists()) finalFile.delete()
+        if (tempFile.renameTo(finalFile)) return
+        tempFile.copyTo(finalFile, overwrite = true)
+        tempFile.delete()
     }
 
     private fun resolveFileName(uri: Uri): String {

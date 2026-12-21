@@ -176,6 +176,41 @@ class BookImporterTest {
     }
 
     @Test
+    fun importMinimalEpub_tempFileIsGoneAfterImport() = runTest {
+        // The import pipeline renames the temp file to its final content-addressed path (a
+        // single atomic filesystem operation, not a copy-then-delete), so once import returns,
+        // the temp file must no longer exist anywhere under `.tmp/` -- there's never a window
+        // where both the temp copy and the final copy exist at once.
+        val uri = sourceUri("minimal.epub")
+
+        importer.import(listOf(uri)).single() as ImportResult.Imported
+
+        val tempDir = File(booksDir(), ".tmp")
+        assertThat(tempDir.listFiles().orEmpty().toList()).isEmpty()
+    }
+
+    @Test
+    fun importWhenOrphanedFinalFileAlreadyExists_overwritesIt() = runTest {
+        // Simulates the exact failure mode this fix targets: a file already sitting at the
+        // final content-addressed path with no corresponding DB row -- e.g. left behind by the
+        // old copy-then-delete code if the process was killed between the copy and the delete,
+        // or by a renameTo that lands on a pre-existing stale file. Re-importing the same
+        // content must still succeed and end up with exactly the right bytes at that path.
+        val uri = sourceUri("minimal.epub")
+
+        val first = importer.import(listOf(uri)).single() as ImportResult.Imported
+        val finalFile = File(first.book.filePath)
+        val hash = first.book.id
+        repo.remove(hash)
+        finalFile.writeText("corrupt leftover bytes from a killed process")
+
+        val second = importer.import(listOf(uri)).single() as ImportResult.Imported
+
+        assertThat(second.book.id).isEqualTo(hash)
+        assertThat(File(second.book.filePath).readBytes()).isEqualTo(fixtureBytes("minimal.epub"))
+    }
+
+    @Test
     fun sweepTempFiles_deletesLeftovers() {
         val tempDir = File(File(context.filesDir, "books"), ".tmp")
         tempDir.mkdirs()
