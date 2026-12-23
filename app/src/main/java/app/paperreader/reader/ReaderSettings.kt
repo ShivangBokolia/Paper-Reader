@@ -42,6 +42,7 @@ data class ReaderSettings(
     val margins: Margins = Margins.NORMAL,
     val align: Align = Align.LEFT,
     val orientation: OrientationLock = OrientationLock.AUTO,
+    val footerMode: FooterMode = FooterMode.LOCATION,
 )
 
 /** Fixed font-size scale: index 3 (the default) is 1.15, i.e. 15% above the navigator's base size. */
@@ -105,6 +106,7 @@ class ReaderSettingsStore(private val dataStore: DataStore<Preferences>) {
             prefs[MARGINS_KEY] = next.margins.name
             prefs[ALIGN_KEY] = next.align.name
             prefs[ORIENTATION_KEY] = next.orientation.name
+            prefs[FOOTER_MODE_KEY] = next.footerMode.name
         }
     }
 
@@ -118,6 +120,8 @@ class ReaderSettingsStore(private val dataStore: DataStore<Preferences>) {
             align = this[ALIGN_KEY]?.let { name -> enumOrNull<Align>(name) } ?: defaults.align,
             orientation = this[ORIENTATION_KEY]?.let { name -> enumOrNull<OrientationLock>(name) }
                 ?: defaults.orientation,
+            footerMode = this[FOOTER_MODE_KEY]?.let { name -> enumOrNull<FooterMode>(name) }
+                ?: defaults.footerMode,
         )
     }
 
@@ -131,5 +135,6 @@ class ReaderSettingsStore(private val dataStore: DataStore<Preferences>) {
         val MARGINS_KEY = stringPreferencesKey("reader_margins")
         val ALIGN_KEY = stringPreferencesKey("reader_align")
         val ORIENTATION_KEY = stringPreferencesKey("reader_orientation")
+        val FOOTER_MODE_KEY = stringPreferencesKey("reader_footer_mode")
     }
 }

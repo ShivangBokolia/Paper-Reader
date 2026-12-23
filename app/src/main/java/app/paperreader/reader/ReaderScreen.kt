@@ -5,6 +5,7 @@ package app.paperreader.reader
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -37,7 +38,6 @@ import app.paperreader.display.FlashMode
 import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
 import java.io.File
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -50,7 +50,6 @@ import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.shared.ExperimentalReadiumApi
-import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.util.AbsoluteUrl
 
@@ -87,6 +86,12 @@ fun ReaderScreen(
     var aaPanelVisible by remember { mutableStateOf(false) }
     var brightnessPanelVisible by remember { mutableStateOf(false) }
 
+    // Shared by both the AaPanel and the reader footer's click-to-cycle (see EpubNavigatorHost):
+    // either one computes the next whole ReaderSettings and hands it here, and this is the only
+    // place that persists it (via ReaderSettingsStore.update) -- neither caller touches the store
+    // directly.
+    val onSettingsChange: (ReaderSettings) -> Unit = { next -> scope.launch { settings.update { next } } }
+
     ImmersiveMode()
     OrientationLockEffect(readerSettings.orientation)
 
@@ -105,7 +110,12 @@ fun ReaderScreen(
                 )
                 is ReaderState.Ready -> {
                     ClosePublicationOnDispose(current.publication)
-                    EpubNavigatorHost(ready = current, viewModel = viewModel, readerSettings = readerSettings)
+                    EpubNavigatorHost(
+                        ready = current,
+                        viewModel = viewModel,
+                        readerSettings = readerSettings,
+                        onSettingsChange = onSettingsChange,
+                    )
                 }
             }
 
@@ -130,7 +140,7 @@ fun ReaderScreen(
             AaPanel(
                 visible = aaPanelVisible,
                 settings = readerSettings,
-                onSettingsChange = { next -> scope.launch { settings.update { next } } },
+                onSettingsChange = onSettingsChange,
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
 
@@ -210,10 +220,12 @@ private fun OrientationLockEffect(orientation: OrientationLock) {
 /**
  * Hosts the [EpubNavigatorFragment] via `AndroidFragment`, replays [ReaderViewModel.pageTurns]
  * onto it as instant (non-animated) page turns, forwards every locator change back to the view
- * model, dispatches taps through [tapAction], shows the "Loc X · N%" footer, and reactively pushes
- * [readerSettings] onto the navigator (`submitPreferences`) -- both the first time it's ready
- * (applying whatever was persisted) and on every later change (e.g. an [AaPanel] tap, once that
- * change round-trips through [ReaderSettingsStore] and the settings flow re-emits).
+ * model, dispatches taps through [tapAction], shows the cycling [FooterMode] footer (tapping it
+ * calls [onSettingsChange] with [ReaderSettings.footerMode] advanced via [FooterMode.next]), and
+ * reactively pushes [readerSettings] onto the navigator (`submitPreferences`) -- both the first
+ * time it's ready (applying whatever was persisted) and on every later change (e.g. an [AaPanel]
+ * tap, once that change round-trips through [ReaderSettingsStore] and the settings flow
+ * re-emits).
  *
  * [EpubNavigatorFragment] has no no-arg constructor, so the default `FragmentFactory` that
  * `AndroidFragment` would otherwise use can't create it. Compose's `remember` runs during
@@ -222,11 +234,18 @@ private fun OrientationLockEffect(orientation: OrientationLock) {
  * block here is guaranteed to land before that instantiation happens.
  */
 @Composable
-private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewModel, readerSettings: ReaderSettings) {
+private fun EpubNavigatorHost(
+    ready: ReaderState.Ready,
+    viewModel: ReaderViewModel,
+    readerSettings: ReaderSettings,
+    onSettingsChange: (ReaderSettings) -> Unit,
+) {
     val view = LocalView.current
     val palette = LocalAppPalette.current
     var fragment by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var footerLocator by remember { mutableStateOf(ready.initialLocator) }
+    val pace = remember { ReadingPaceTracker() }
+    val chapterCount = remember(ready.publication) { ready.publication.readingOrder.size }
 
     val factory = remember(ready.publication) {
         EpubNavigatorFactory(ready.publication).createFragmentFactory(
@@ -250,10 +269,13 @@ private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewMod
 
         footerLocator?.let { locator ->
             Text(
-                text = footerText(locator),
+                text = footerText(readerSettings.footerMode, locator, pace, chapterCount),
                 color = palette.footerText,
                 fontSize = 12.sp,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 8.dp)
+                    .clickable(onClick = { onSettingsChange(readerSettings.copy(footerMode = readerSettings.footerMode.next())) }),
             )
         }
     }
@@ -266,6 +288,7 @@ private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewMod
         val navigator = fragment ?: return@LaunchedEffect
         navigator.currentLocator.collect { locator ->
             footerLocator = locator
+            pace.record(locator.locations.totalProgression ?: 0.0)
             viewModel.onLocatorChanged(locator)
         }
     }
@@ -299,13 +322,6 @@ private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewMod
             onDispose { navigator.removeInputListener(inputListener) }
         }
     }
-}
-
-/** "Loc X · N%": [Locator.Locations.position] and [Locator.Locations.totalProgression] as a percentage. */
-private fun footerText(locator: Locator): String {
-    val location = locator.locations.position?.toString() ?: "–"
-    val percent = ((locator.locations.totalProgression ?: 0.0) * 100).roundToInt()
-    return "Loc $location · $percent%"
 }
 
 /**
