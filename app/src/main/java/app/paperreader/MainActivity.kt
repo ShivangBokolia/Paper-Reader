@@ -26,6 +26,7 @@ import app.paperreader.display.forDarkMode
 import app.paperreader.library.LibraryScreen
 import app.paperreader.library.LibraryViewModel
 import app.paperreader.reader.ReaderScreen
+import app.paperreader.settings.SettingsScreen
 
 /**
  * Hosts the Compose UI. This must be a [FragmentActivity] (not a plain `ComponentActivity`):
@@ -68,6 +69,7 @@ private fun PaperReaderNavHost(container: AppContainer) {
                                 viewModel = viewModel,
                                 onOpenBook = { bookId -> navController.navigate("reader/$bookId") },
                                 displaySettings = container.display,
+                                onOpenSettings = { navController.navigate("settings") },
                             )
                         }
                         composable(
@@ -81,6 +83,12 @@ private fun PaperReaderNavHost(container: AppContainer) {
                                 opener = container.publicationOpener::open,
                                 settings = container.settings,
                                 displaySettings = container.display,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable("settings") {
+                            SettingsScreen(
+                                settings = container.display,
                                 onBack = { navController.popBackStack() },
                             )
                         }

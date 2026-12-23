@@ -67,7 +67,7 @@ import kotlinx.coroutines.launch
  * (PDF reading arrives in a later plan); tapping one just shows a notice.
  */
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, displaySettings: DisplaySettingsStore) {
+fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, displaySettings: DisplaySettingsStore, onOpenSettings: () -> Unit) {
     val palette = LocalAppPalette.current
     val state by viewModel.state.collectAsState()
     val folderUri by viewModel.folderUri.collectAsState()
@@ -108,6 +108,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, dis
                     onPickFolder = { pickFolderLauncher.launch(null) },
                     onRefresh = viewModel::refresh,
                     onToggleBrightnessPanel = { brightnessPanelVisible = !brightnessPanelVisible },
+                    onOpenSettings = onOpenSettings,
                 )
                 LibraryFilterRow(
                     filter = state.filter,
@@ -196,6 +197,7 @@ private fun LibraryTopBar(
     onPickFolder: () -> Unit,
     onRefresh: () -> Unit,
     onToggleBrightnessPanel: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val palette = LocalAppPalette.current
@@ -235,6 +237,13 @@ private fun LibraryTopBar(
                     onClick = {
                         menuExpanded = false
                         onRefresh()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    onClick = {
+                        menuExpanded = false
+                        onOpenSettings()
                     },
                 )
             }
