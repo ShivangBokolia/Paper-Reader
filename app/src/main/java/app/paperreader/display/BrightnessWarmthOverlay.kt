@@ -1,6 +1,7 @@
 package app.paperreader.display
 
 import android.app.Activity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,7 +9,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
 /**
  * Wraps [content] with the two effects [DisplaySettings] drives app-wide:
@@ -27,7 +27,7 @@ import androidx.compose.ui.platform.LocalContext
  */
 @Composable
 fun BrightnessWarmthOverlay(settings: DisplaySettings, content: @Composable () -> Unit) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalActivity.current
 
     SideEffect {
         val window = activity?.window ?: return@SideEffect

@@ -7,6 +7,7 @@ import android.content.pm.ActivityInfo
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -275,6 +276,7 @@ private fun EpubNavigatorHost(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 12.dp, bottom = 8.dp)
+                    .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
                     .clickable(onClick = { onSettingsChange(readerSettings.copy(footerMode = readerSettings.footerMode.next())) }),
             )
         }
