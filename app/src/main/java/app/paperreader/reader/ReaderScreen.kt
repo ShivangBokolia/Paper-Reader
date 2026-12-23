@@ -276,7 +276,19 @@ private fun EpubNavigatorHost(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 12.dp, bottom = 8.dp)
-                    .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                    // Only FooterMode.NONE renders an empty string, whose measured size
+                    // collapses to ~nothing, leaving no real touch target to tap back to another
+                    // mode. Scoped to that one mode so the other four modes -- already confirmed
+                    // on-device to sit flush against bottom = 8.dp -- keep their exact original
+                    // layout; an unconditional minHeight here would grow a top-aligned Text's box
+                    // upward from this bottom anchor and could shift their glyphs visibly.
+                    .then(
+                        if (readerSettings.footerMode == FooterMode.NONE) {
+                            Modifier.defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .clickable(onClick = { onSettingsChange(readerSettings.copy(footerMode = readerSettings.footerMode.next())) }),
             )
         }
