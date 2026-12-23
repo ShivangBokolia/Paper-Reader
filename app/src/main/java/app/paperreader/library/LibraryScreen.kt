@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -37,6 +40,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +63,7 @@ import app.paperreader.display.DisplaySettings
 import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
+import kotlin.math.ceil
 import kotlinx.coroutines.launch
 
 /**
@@ -352,17 +357,89 @@ private fun NoticeBar(text: String, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * How many pages [bookCount] books split into, given a [columns] x [rows] grid per page.
+ * Always at least 1 -- an empty library still shows one, empty, page rather than "page 0 of 0".
+ */
+internal fun pageCount(bookCount: Int, columns: Int, rows: Int): Int =
+    ceil(bookCount / (columns * rows).toDouble()).toInt().coerceAtLeast(1)
+
+/**
+ * Keeps [currentPage] valid for a (possibly just-shrunk) [pageCount]. A book removed from the
+ * library can shrink [pageCount] out from under a pager sitting on a later page; clamping here
+ * is what stops that from leaving [androidx.compose.foundation.pager.PagerState] pointed at an
+ * index that no longer exists.
+ */
+internal fun clampPage(currentPage: Int, pageCount: Int): Int = currentPage.coerceIn(0, pageCount - 1)
+
 @Composable
 private fun LibraryGrid(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit, colourCovers: Boolean) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(140.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        items(books, key = { it.id }) { book ->
-            BookGridItem(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) }, colourCovers = colourCovers)
+    val scope = rememberCoroutineScope()
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val columns = (maxWidth / 140.dp).toInt().coerceAtLeast(1)
+        val rows = (maxHeight / 220.dp).toInt().coerceAtLeast(1)
+        val pages = remember(books, columns, rows) { books.chunked(columns * rows) }
+        val count = pageCount(bookCount = books.size, columns = columns, rows = rows)
+
+        val pagerState = rememberPagerState(pageCount = { pages.size.coerceAtLeast(1) })
+
+        // A book removed from the current (or an earlier) page can shrink `count` below the
+        // pager's current index the instant `books` changes. Clamp and jump the pager state to
+        // the new last valid page before it's asked to lay out an out-of-range page.
+        LaunchedEffect(count) {
+            val clamped = clampPage(pagerState.currentPage, count)
+            if (clamped != pagerState.currentPage) {
+                pagerState.scrollToPage(clamped)
+            }
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f),
+            ) { pageIndex ->
+                val pageBooks = pages.getOrElse(pageIndex) { emptyList() }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    items(pageBooks, key = { it.id }) { book ->
+                        BookGridItem(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) }, colourCovers = colourCovers)
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                TextButton(
+                    onClick = { scope.launch { pagerState.scrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
+                    enabled = pagerState.currentPage > 0,
+                ) {
+                    Text(text = "‹", color = LocalAppPalette.current.text)
+                }
+                Text(
+                    text = "Page ${pagerState.currentPage + 1} of ${pages.size.coerceAtLeast(1)}",
+                    color = LocalAppPalette.current.text,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+                TextButton(
+                    onClick = {
+                        scope.launch { pagerState.scrollToPage((pagerState.currentPage + 1).coerceAtMost(pages.size.coerceAtLeast(1) - 1)) }
+                    },
+                    enabled = pagerState.currentPage < pages.size.coerceAtLeast(1) - 1,
+                ) {
+                    Text(text = "›", color = LocalAppPalette.current.text)
+                }
+            }
         }
     }
 }
