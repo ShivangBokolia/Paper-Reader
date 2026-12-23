@@ -41,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,8 +52,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.paperreader.data.Book
 import app.paperreader.data.BookFormat
+import app.paperreader.display.BrightnessWarmthPanel
+import app.paperreader.display.DisplaySettings
+import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
+import kotlinx.coroutines.launch
 
 /**
  * The library (home) screen: grid or list of the user's books, filter and
@@ -62,14 +67,17 @@ import app.paperreader.ui.NoIndication
  * (PDF reading arrives in a later plan); tapping one just shows a notice.
  */
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
+fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, displaySettings: DisplaySettingsStore) {
     val palette = LocalAppPalette.current
     val state by viewModel.state.collectAsState()
     val folderUri by viewModel.folderUri.collectAsState()
+    val currentDisplaySettings by displaySettings.settings.collectAsState(initial = DisplaySettings())
+    val scope = rememberCoroutineScope()
 
     var pendingRemoveId by remember { mutableStateOf<String?>(null) }
     var dismissedNotice by remember { mutableStateOf<String?>(null) }
     var folderCardDismissed by remember { mutableStateOf(false) }
+    var brightnessPanelVisible by remember { mutableStateOf(false) }
 
     val addBooksLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -92,63 +100,73 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
     // which is a sibling of the Column, not a descendant) so every control on
     // this screen -- not just the grid/list items -- picks up no ripple.
     CompositionLocalProvider(LocalIndication provides NoIndication) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            LibraryTopBar(
-                grid = state.grid,
-                onToggleGrid = viewModel::toggleGrid,
-                onPickFolder = { pickFolderLauncher.launch(null) },
-                onRefresh = viewModel::refresh,
-            )
-            LibraryFilterRow(
-                filter = state.filter,
-                sort = state.sort,
-                onFilterChange = viewModel::setFilter,
-                onSortChange = viewModel::setSort,
-            )
-
-            if (folderUri == null && !folderCardDismissed) {
-                FirstLaunchFolderCard(
-                    onChooseFolder = { pickFolderLauncher.launch(null) },
-                    onNotNow = { folderCardDismissed = true },
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                LibraryTopBar(
+                    grid = state.grid,
+                    onToggleGrid = viewModel::toggleGrid,
+                    onPickFolder = { pickFolderLauncher.launch(null) },
+                    onRefresh = viewModel::refresh,
+                    onToggleBrightnessPanel = { brightnessPanelVisible = !brightnessPanelVisible },
                 )
-            }
+                LibraryFilterRow(
+                    filter = state.filter,
+                    sort = state.sort,
+                    onFilterChange = viewModel::setFilter,
+                    onSortChange = viewModel::setSort,
+                )
 
-            val notice = state.notice
-            if (notice != null && notice != dismissedNotice) {
-                NoticeBar(text = notice, onDismiss = { dismissedNotice = notice })
-            }
+                if (folderUri == null && !folderCardDismissed) {
+                    FirstLaunchFolderCard(
+                        onChooseFolder = { pickFolderLauncher.launch(null) },
+                        onNotNow = { folderCardDismissed = true },
+                    )
+                }
 
-            PullToRefreshBox(
-                isRefreshing = state.isRefreshing,
-                onRefresh = viewModel::refresh,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (state.grid) {
-                        LibraryGrid(
-                            books = state.books,
-                            onTap = ::onBookTapped,
-                            onLongPress = { pendingRemoveId = it.id },
-                        )
-                    } else {
-                        LibraryList(
-                            books = state.books,
-                            onTap = ::onBookTapped,
-                            onLongPress = { pendingRemoveId = it.id },
-                        )
-                    }
+                val notice = state.notice
+                if (notice != null && notice != dismissedNotice) {
+                    NoticeBar(text = notice, onDismiss = { dismissedNotice = notice })
+                }
 
-                    OutlinedButton(
-                        onClick = { addBooksLauncher.launch(arrayOf("application/epub+zip", "application/pdf")) },
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(24.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.text),
-                    ) {
-                        Text("+ Add books")
+                PullToRefreshBox(
+                    isRefreshing = state.isRefreshing,
+                    onRefresh = viewModel::refresh,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (state.grid) {
+                            LibraryGrid(
+                                books = state.books,
+                                onTap = ::onBookTapped,
+                                onLongPress = { pendingRemoveId = it.id },
+                            )
+                        } else {
+                            LibraryList(
+                                books = state.books,
+                                onTap = ::onBookTapped,
+                                onLongPress = { pendingRemoveId = it.id },
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = { addBooksLauncher.launch(arrayOf("application/epub+zip", "application/pdf")) },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(24.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.text),
+                        ) {
+                            Text("+ Add books")
+                        }
                     }
                 }
             }
+
+            BrightnessWarmthPanel(
+                visible = brightnessPanelVisible,
+                settings = currentDisplaySettings,
+                onSettingsChange = { next -> scope.launch { displaySettings.update { next } } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
 
         val removeId = pendingRemoveId
@@ -177,6 +195,7 @@ private fun LibraryTopBar(
     onToggleGrid: () -> Unit,
     onPickFolder: () -> Unit,
     onRefresh: () -> Unit,
+    onToggleBrightnessPanel: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val palette = LocalAppPalette.current
@@ -195,6 +214,9 @@ private fun LibraryTopBar(
         )
         TextButton(onClick = onToggleGrid) {
             Text(text = if (grid) "≡" else "⊞", color = palette.text)
+        }
+        TextButton(onClick = onToggleBrightnessPanel) {
+            Text(text = "☀", color = palette.text)
         }
         Box {
             TextButton(onClick = { menuExpanded = true }) {

@@ -18,6 +18,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import app.paperreader.display.BrightnessWarmthOverlay
 import app.paperreader.display.DisplaySettings
 import app.paperreader.display.LightPalette
 import app.paperreader.display.LocalAppPalette
@@ -50,35 +51,39 @@ private fun PaperReaderNavHost(container: AppContainer) {
     CompositionLocalProvider(LocalAppPalette provides palette) {
         MaterialTheme {
             Surface(modifier = Modifier.fillMaxSize(), color = palette.pageBackground) {
-                val navController = rememberNavController()
-                NavHost(navController = navController, startDestination = "library") {
-                    composable("library") {
-                        val scope = rememberCoroutineScope()
-                        val viewModel = remember {
-                            LibraryViewModel(
-                                repo = container.books,
-                                importer = container.importer,
-                                watchedFolder = container.watchedFolder,
-                                scope = scope,
+                BrightnessWarmthOverlay(settings = displaySettings) {
+                    val navController = rememberNavController()
+                    NavHost(navController = navController, startDestination = "library") {
+                        composable("library") {
+                            val scope = rememberCoroutineScope()
+                            val viewModel = remember {
+                                LibraryViewModel(
+                                    repo = container.books,
+                                    importer = container.importer,
+                                    watchedFolder = container.watchedFolder,
+                                    scope = scope,
+                                )
+                            }
+                            LibraryScreen(
+                                viewModel = viewModel,
+                                onOpenBook = { bookId -> navController.navigate("reader/$bookId") },
+                                displaySettings = container.display,
                             )
                         }
-                        LibraryScreen(
-                            viewModel = viewModel,
-                            onOpenBook = { bookId -> navController.navigate("reader/$bookId") },
-                        )
-                    }
-                    composable(
-                        route = "reader/{bookId}",
-                        arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
-                    ) { backStackEntry ->
-                        val bookId = backStackEntry.arguments?.getString("bookId").orEmpty()
-                        ReaderScreen(
-                            bookId = bookId,
-                            repo = container.books,
-                            opener = container.publicationOpener::open,
-                            settings = container.settings,
-                            onBack = { navController.popBackStack() },
-                        )
+                        composable(
+                            route = "reader/{bookId}",
+                            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                        ) { backStackEntry ->
+                            val bookId = backStackEntry.arguments?.getString("bookId").orEmpty()
+                            ReaderScreen(
+                                bookId = bookId,
+                                repo = container.books,
+                                opener = container.publicationOpener::open,
+                                settings = container.settings,
+                                displaySettings = container.display,
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
                     }
                 }
             }

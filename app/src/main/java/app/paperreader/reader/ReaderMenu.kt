@@ -2,7 +2,9 @@ package app.paperreader.reader
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,11 +20,19 @@ import app.paperreader.display.LocalAppPalette
  * The reader's top bar: shown only while [visible], with no appear/disappear animation (an
  * instant show/hide, matching the instant page turns elsewhere in the reader).
  *
- * "‹ Library" goes back to the library; the book title is centred; "Aa" calls [onAaClick], which
- * [ReaderScreen] wires to toggle [AaPanel]'s visibility.
+ * "‹ Library" goes back to the library; the book title is centred; "☀" calls
+ * [onBrightnessClick], which [ReaderScreen] wires to toggle [app.paperreader.display.BrightnessWarmthPanel]'s
+ * visibility, and "Aa" calls [onAaClick], which [ReaderScreen] wires to toggle [AaPanel]'s
+ * visibility -- the two sit together at the end of the bar.
  */
 @Composable
-fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit, onAaClick: () -> Unit) {
+fun ReaderMenu(
+    visible: Boolean,
+    title: String,
+    onBack: () -> Unit,
+    onBrightnessClick: () -> Unit,
+    onAaClick: () -> Unit,
+) {
     if (!visible) return
 
     val palette = LocalAppPalette.current
@@ -47,13 +57,22 @@ fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit, onAaClick: (
             fontSize = 16.sp,
             modifier = Modifier.align(Alignment.Center),
         )
-        Text(
-            text = "Aa",
-            color = palette.text,
+        Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp)
-                .clickable(onClick = onAaClick),
-        )
+                .padding(end = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = "☀",
+                color = palette.text,
+                modifier = Modifier.clickable(onClick = onBrightnessClick),
+            )
+            Text(
+                text = "Aa",
+                color = palette.text,
+                modifier = Modifier.clickable(onClick = onAaClick),
+            )
+        }
     }
 }

@@ -30,6 +30,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.compose.AndroidFragment
 import app.paperreader.data.BookRepository
+import app.paperreader.display.BrightnessWarmthPanel
+import app.paperreader.display.DisplaySettings
+import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
 import java.io.File
@@ -65,6 +68,7 @@ fun ReaderScreen(
     repo: BookRepository,
     opener: suspend (File) -> Result<Publication>,
     settings: ReaderSettingsStore,
+    displaySettings: DisplaySettingsStore,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -72,7 +76,9 @@ fun ReaderScreen(
     val state by viewModel.state.collectAsState()
     val menuVisible by viewModel.menuVisible.collectAsState()
     val readerSettings by settings.settings.collectAsState(initial = ReaderSettings())
+    val currentDisplaySettings by displaySettings.settings.collectAsState(initial = DisplaySettings())
     var aaPanelVisible by remember { mutableStateOf(false) }
+    var brightnessPanelVisible by remember { mutableStateOf(false) }
 
     ImmersiveMode()
     OrientationLockEffect(readerSettings.orientation)
@@ -100,6 +106,7 @@ fun ReaderScreen(
                 visible = menuVisible,
                 title = (state as? ReaderState.Ready)?.title.orEmpty(),
                 onBack = onBack,
+                onBrightnessClick = { brightnessPanelVisible = !brightnessPanelVisible },
                 onAaClick = { aaPanelVisible = !aaPanelVisible },
             )
 
@@ -107,6 +114,13 @@ fun ReaderScreen(
                 visible = aaPanelVisible,
                 settings = readerSettings,
                 onSettingsChange = { next -> scope.launch { settings.update { next } } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+
+            BrightnessWarmthPanel(
+                visible = brightnessPanelVisible,
+                settings = currentDisplaySettings,
+                onSettingsChange = { next -> scope.launch { displaySettings.update { next } } },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
