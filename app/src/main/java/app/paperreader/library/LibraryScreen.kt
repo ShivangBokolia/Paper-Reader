@@ -104,6 +104,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, dis
     CompositionLocalProvider(LocalIndication provides NoIndication) {
         Box(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize()) {
+                LibraryStatusLine()
                 LibraryTopBar(
                     grid = state.grid,
                     onToggleGrid = viewModel::toggleGrid,
