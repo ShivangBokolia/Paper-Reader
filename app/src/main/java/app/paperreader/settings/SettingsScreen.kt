@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.paperreader.display.AppPalette
 import app.paperreader.display.DisplaySettings
 import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.display.FlashMode
@@ -47,28 +49,33 @@ fun SettingsScreen(settings: DisplaySettingsStore, onBack: () -> Unit) {
     val displaySettings by settings.settings.collectAsState(initial = DisplaySettings())
     val scope = rememberCoroutineScope()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(palette.pageBackground)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
-    ) {
-        // Header with back button
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    CompositionLocalProvider(LocalIndication provides NoIndication) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(palette.pageBackground)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Text(
-                text = "Settings",
-                color = palette.text,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-        }
+            // Header with back button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "‹ Back",
+                    color = palette.text,
+                    modifier = Modifier.clickable(onClick = onBack),
+                )
+                Text(
+                    text = "Settings",
+                    color = palette.text,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+            }
 
-        // Colour covers switch
-        CompositionLocalProvider(LocalIndication provides NoIndication) {
+            // Colour covers switch
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -80,24 +87,7 @@ fun SettingsScreen(settings: DisplaySettingsStore, onBack: () -> Unit) {
                     onCheckedChange = { checked ->
                         scope.launch { settings.update { it.copy(colourCovers = checked) } }
                     },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = palette.pageBackground,
-                        checkedTrackColor = palette.text,
-                        checkedBorderColor = palette.text,
-                        checkedIconColor = Color.Transparent,
-                        uncheckedThumbColor = palette.text,
-                        uncheckedTrackColor = palette.pageBackground,
-                        uncheckedBorderColor = palette.text,
-                        uncheckedIconColor = Color.Transparent,
-                        disabledCheckedThumbColor = palette.subtleText,
-                        disabledCheckedTrackColor = palette.pageBackground,
-                        disabledCheckedBorderColor = palette.subtleText,
-                        disabledCheckedIconColor = Color.Transparent,
-                        disabledUncheckedThumbColor = palette.subtleText,
-                        disabledUncheckedTrackColor = palette.pageBackground,
-                        disabledUncheckedBorderColor = palette.subtleText,
-                        disabledUncheckedIconColor = Color.Transparent,
-                    ),
+                    colors = settingsSwitchColors(palette),
                 )
             }
 
@@ -113,24 +103,7 @@ fun SettingsScreen(settings: DisplaySettingsStore, onBack: () -> Unit) {
                     onCheckedChange = { checked ->
                         scope.launch { settings.update { it.copy(darkMode = checked) } }
                     },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = palette.pageBackground,
-                        checkedTrackColor = palette.text,
-                        checkedBorderColor = palette.text,
-                        checkedIconColor = Color.Transparent,
-                        uncheckedThumbColor = palette.text,
-                        uncheckedTrackColor = palette.pageBackground,
-                        uncheckedBorderColor = palette.text,
-                        uncheckedIconColor = Color.Transparent,
-                        disabledCheckedThumbColor = palette.subtleText,
-                        disabledCheckedTrackColor = palette.pageBackground,
-                        disabledCheckedBorderColor = palette.subtleText,
-                        disabledCheckedIconColor = Color.Transparent,
-                        disabledUncheckedThumbColor = palette.subtleText,
-                        disabledUncheckedTrackColor = palette.pageBackground,
-                        disabledUncheckedBorderColor = palette.subtleText,
-                        disabledUncheckedIconColor = Color.Transparent,
-                    ),
+                    colors = settingsSwitchColors(palette),
                 )
             }
 
@@ -172,6 +145,31 @@ fun SettingsScreen(settings: DisplaySettingsStore, onBack: () -> Unit) {
         }
     }
 }
+
+/**
+ * Returns [SwitchColors] configured for the settings screen, using palette colors.
+ * Both enabled and disabled states use consistent colors from the palette.
+ */
+@Composable
+private fun settingsSwitchColors(palette: AppPalette): SwitchColors =
+    SwitchDefaults.colors(
+        checkedThumbColor = palette.pageBackground,
+        checkedTrackColor = palette.text,
+        checkedBorderColor = palette.text,
+        checkedIconColor = Color.Transparent,
+        uncheckedThumbColor = palette.text,
+        uncheckedTrackColor = palette.pageBackground,
+        uncheckedBorderColor = palette.text,
+        uncheckedIconColor = Color.Transparent,
+        disabledCheckedThumbColor = palette.subtleText,
+        disabledCheckedTrackColor = palette.cardBackground,
+        disabledCheckedBorderColor = palette.subtleText,
+        disabledCheckedIconColor = Color.Transparent,
+        disabledUncheckedThumbColor = palette.subtleText,
+        disabledUncheckedTrackColor = palette.cardBackground,
+        disabledUncheckedBorderColor = palette.subtleText,
+        disabledUncheckedIconColor = Color.Transparent,
+    )
 
 /** One outlined-chip option; filled text with page-background background when [selected]. */
 @Composable
