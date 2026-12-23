@@ -46,6 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -140,12 +142,14 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, dis
                                 books = state.books,
                                 onTap = ::onBookTapped,
                                 onLongPress = { pendingRemoveId = it.id },
+                                colourCovers = currentDisplaySettings.colourCovers,
                             )
                         } else {
                             LibraryList(
                                 books = state.books,
                                 onTap = ::onBookTapped,
                                 onLongPress = { pendingRemoveId = it.id },
+                                colourCovers = currentDisplaySettings.colourCovers,
                             )
                         }
 
@@ -348,7 +352,7 @@ private fun NoticeBar(text: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun LibraryGrid(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit) {
+private fun LibraryGrid(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit, colourCovers: Boolean) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(140.dp),
         modifier = Modifier.fillMaxSize(),
@@ -357,16 +361,16 @@ private fun LibraryGrid(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(books, key = { it.id }) { book ->
-            BookGridItem(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) })
+            BookGridItem(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) }, colourCovers = colourCovers)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookGridItem(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) {
+private fun BookGridItem(book: Book, onTap: () -> Unit, onLongPress: () -> Unit, colourCovers: Boolean) {
     Column(modifier = Modifier.combinedClickable(onClick = onTap, onLongClick = onLongPress)) {
-        BookCover(book = book, modifier = Modifier.fillMaxWidth().aspectRatio(0.7f))
+        BookCover(book = book, modifier = Modifier.fillMaxWidth().aspectRatio(0.7f), colourCovers = colourCovers)
         Text(
             text = progressLabel(book),
             color = LocalAppPalette.current.subtleText,
@@ -376,17 +380,17 @@ private fun BookGridItem(book: Book, onTap: () -> Unit, onLongPress: () -> Unit)
 }
 
 @Composable
-private fun LibraryList(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit) {
+private fun LibraryList(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (Book) -> Unit, colourCovers: Boolean) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         items(books, key = { it.id }) { book ->
-            BookListRow(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) })
+            BookListRow(book = book, onTap = { onTap(book) }, onLongPress = { onLongPress(book) }, colourCovers = colourCovers)
         }
     }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) {
+private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit, colourCovers: Boolean) {
     val palette = LocalAppPalette.current
 
     Row(
@@ -396,7 +400,7 @@ private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) 
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BookCover(book = book, modifier = Modifier.width(48.dp).aspectRatio(0.7f))
+        BookCover(book = book, modifier = Modifier.width(48.dp).aspectRatio(0.7f), colourCovers = colourCovers)
         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
             Text(text = book.title, color = palette.text)
             Text(text = book.author, color = palette.subtleText)
@@ -405,9 +409,14 @@ private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) 
     }
 }
 
-/** The book's generated or extracted cover, or a plain grey placeholder if it has none (or failed to decode). */
+/**
+ * The book's generated or extracted cover, or a plain grey placeholder if it has none (or failed
+ * to decode). [colourCovers] is [DisplaySettings.colourCovers] -- false (the default) renders the
+ * decoded cover through [greyscaleColorFilter] instead of in its original colour; the placeholder
+ * box is already a flat grey, so it's unaffected either way.
+ */
 @Composable
-private fun BookCover(book: Book, modifier: Modifier = Modifier) {
+private fun BookCover(book: Book, modifier: Modifier = Modifier, colourCovers: Boolean) {
     val coverPath = book.coverPath
     val bitmap = remember(coverPath) { coverPath?.let { decodeBitmapOrNull(it) } }
 
@@ -418,6 +427,7 @@ private fun BookCover(book: Book, modifier: Modifier = Modifier) {
                 contentDescription = book.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
+                colorFilter = if (colourCovers) null else greyscaleColorFilter(),
             )
         } else {
             Box(
@@ -430,3 +440,9 @@ private fun BookCover(book: Book, modifier: Modifier = Modifier) {
 }
 
 private fun decodeBitmapOrNull(path: String): Bitmap? = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+
+/** A full-desaturation [ColorFilter], applied to covers when [DisplaySettings.colourCovers] is false. */
+internal fun greyscaleColorFilter(): ColorFilter {
+    val matrix = ColorMatrix().apply { setToSaturation(0f) }
+    return ColorFilter.colorMatrix(matrix)
+}
