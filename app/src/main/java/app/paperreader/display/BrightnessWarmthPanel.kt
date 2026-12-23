@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.LocalRippleConfiguration
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -47,19 +50,18 @@ import kotlin.math.roundToInt
  * black/grey/page-background [AppPalette] instead.
  *
  * [NoIndication] (via [LocalIndication]) is still provided here, same as every other screen, for
- * any future `clickable` added to this panel -- but it does **not** suppress `Slider`'s/`Switch`'s
- * own thumb-press ripple. Disassembling `SliderKt`/`SwitchKt` shows both build their ripple by
- * calling `androidx.compose.material3.RippleKt.ripple(...)` directly and feeding it straight into
- * `Modifier.indication(...)`, rather than reading `LocalIndication.current` the way a plain
- * `Modifier.clickable()` (e.g. `AaPanel.kt`'s `OptionChip`) does -- so no composition local can
- * reach it. `Slider`'s `SliderState`-based overload exposes a `thumb`/`track` slot that could draw
- * a fully custom, ripple-free thumb, but `Switch`'s public API has no equivalent (only
- * `thumbContent`, which decorates the *inside* of the already-rippled thumb); building a
- * ripple-free switch would mean abandoning Material3's `Switch` for a hand-rolled toggle, which is
- * a bigger change than this panel's scope. The ripple's colour itself isn't the flashy
- * `colorScheme.primary` accent -- `ripple()`'s default colour resolves from `LocalContentColor`,
- * which this app never points at an accent colour -- but it is still a ripple, which is a real,
- * flagged gap against the "no ripples" global constraint for `Slider`/`Switch` specifically.
+ * any future plain `clickable` added to this panel -- but it does **not** suppress
+ * `Slider`'s/`Switch`'s own thumb-press ripple. Disassembling `SliderKt`/`SwitchKt` shows both
+ * build their ripple by calling `androidx.compose.material3.RippleKt.ripple(...)` directly and
+ * feeding it straight into `Modifier.indication(...)`, rather than reading `LocalIndication.current`
+ * the way a plain `Modifier.clickable()` (e.g. `AaPanel.kt`'s `OptionChip`) does. That `ripple(...)`
+ * factory, though, *does* read [LocalRippleConfiguration] -- a second, narrower composition local
+ * Material3 exposes specifically for widgets (`Slider`, `Switch`, `Checkbox`, `RadioButton`, …)
+ * that build their own ripple instead of consulting `LocalIndication` -- to resolve its colour and
+ * [RippleAlpha] (the per-interaction alpha applied on top of that colour: dragged/focused/hovered/
+ * pressed). Providing a [RippleConfiguration] with every [RippleAlpha] channel zeroed makes the
+ * ripple draw at zero opacity, i.e. invisible, regardless of colour -- the actual fix for the "no
+ * ripples" global constraint on these two controls.
  */
 @Composable
 fun BrightnessWarmthPanel(
@@ -71,8 +73,15 @@ fun BrightnessWarmthPanel(
     if (!visible) return
 
     val palette = LocalAppPalette.current
+    val noRipple = RippleConfiguration(
+        color = palette.text,
+        rippleAlpha = RippleAlpha(draggedAlpha = 0f, focusedAlpha = 0f, hoveredAlpha = 0f, pressedAlpha = 0f),
+    )
 
-    CompositionLocalProvider(LocalIndication provides NoIndication) {
+    CompositionLocalProvider(
+        LocalIndication provides NoIndication,
+        LocalRippleConfiguration provides noRipple,
+    ) {
         Column(
             modifier = modifier
                 .fillMaxWidth()

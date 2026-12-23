@@ -106,8 +106,18 @@ fun ReaderScreen(
                 visible = menuVisible,
                 title = (state as? ReaderState.Ready)?.title.orEmpty(),
                 onBack = onBack,
-                onBrightnessClick = { brightnessPanelVisible = !brightnessPanelVisible },
-                onAaClick = { aaPanelVisible = !aaPanelVisible },
+                // Opening one bottom-anchored panel closes the other -- both share the same
+                // Alignment.BottomCenter slot below, so leaving the previous one's visible flag
+                // true would just hide it behind whichever panel is now on top, and it would
+                // silently reappear once that top panel is dismissed.
+                onBrightnessClick = {
+                    brightnessPanelVisible = !brightnessPanelVisible
+                    if (brightnessPanelVisible) aaPanelVisible = false
+                },
+                onAaClick = {
+                    aaPanelVisible = !aaPanelVisible
+                    if (aaPanelVisible) brightnessPanelVisible = false
+                },
             )
 
             AaPanel(
