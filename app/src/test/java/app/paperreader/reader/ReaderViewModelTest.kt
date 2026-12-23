@@ -8,8 +8,10 @@ import app.paperreader.data.Book
 import app.paperreader.data.BookFormat
 import app.paperreader.data.BookRepository
 import app.paperreader.data.PaperDatabase
+import app.paperreader.display.FlashMode
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -56,7 +58,7 @@ class ReaderViewModelTest {
         )
         repo.savePosition(book.id, savedLocator.toJSON().toString(), 0.73f)
 
-        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope)
+        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
         viewModel.state.test {
             var item = awaitItem()
@@ -73,7 +75,7 @@ class ReaderViewModelTest {
     fun openBookWithoutPosition_readyWithNullLocator() = runTest {
         val book = insertEpubBook("book-without-position")
 
-        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope)
+        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
         viewModel.state.test {
             var item = awaitItem()
@@ -91,7 +93,7 @@ class ReaderViewModelTest {
         val link = publication.readingOrder.first()
         val baseLocator = requireNotNull(publication.locatorFromLink(link))
         val locator = baseLocator.copy(locations = baseLocator.locations.copy(totalProgression = 0.42))
-        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope)
+        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
         viewModel.onLocatorChanged(locator)
 
@@ -115,7 +117,7 @@ class ReaderViewModelTest {
 
     @Test
     fun openMissingBook_emitsError() = runTest {
-        val viewModel = ReaderViewModel("no-such-book", repo, opener, scope = backgroundScope)
+        val viewModel = ReaderViewModel("no-such-book", repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
         viewModel.state.test {
             var item = awaitItem()
@@ -131,7 +133,7 @@ class ReaderViewModelTest {
         val book = insertEpubBook("book-file-deleted")
         assertThat(File(book.filePath).delete()).isTrue()
 
-        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope)
+        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
         viewModel.state.test {
             var item = awaitItem()
@@ -144,7 +146,7 @@ class ReaderViewModelTest {
 
     @Test
     fun tapTopStrip_togglesMenu() = runTest {
-        val viewModel = ReaderViewModel("irrelevant-book-id", repo, opener, scope = backgroundScope)
+        val viewModel = ReaderViewModel("irrelevant-book-id", repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
         assertThat(viewModel.menuVisible.value).isFalse()
 

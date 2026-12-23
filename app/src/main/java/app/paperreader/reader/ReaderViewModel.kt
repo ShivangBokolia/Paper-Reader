@@ -1,6 +1,7 @@
 package app.paperreader.reader
 
 import app.paperreader.data.BookRepository
+import app.paperreader.display.FlashMode
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,12 +37,19 @@ sealed interface ReaderState {
  * the composable that owns this view model, tests pass the test's own
  * [kotlinx.coroutines.test.TestScope] (as `backgroundScope`) so actions can be awaited
  * deterministically.
+ *
+ * [flashMode] is the current "flash on page turn" display setting (see [FlashMode]); every
+ * [onTap] that actually turns a page (menu not visible) increments [pageTurnCount] and -- via
+ * [shouldFlash] -- may emit onto [flashRequests] for [FlashOverlay] to replay. [pageTurnCount]
+ * is session-scoped: it resets to `0` every time a [ReaderViewModel] is constructed and is never
+ * persisted, since it only ever needs to track pages turned within the current reading session.
  */
 class ReaderViewModel(
     private val bookId: String,
     private val repo: BookRepository,
     private val opener: suspend (File) -> Result<Publication>,
     private val scope: CoroutineScope,
+    private val flashMode: StateFlow<FlashMode>,
 ) {
 
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
@@ -52,6 +60,11 @@ class ReaderViewModel(
 
     private val _pageTurns = MutableSharedFlow<TapAction>(extraBufferCapacity = 1)
     val pageTurns: SharedFlow<TapAction> = _pageTurns.asSharedFlow()
+
+    private val _flashRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val flashRequests: SharedFlow<Unit> = _flashRequests.asSharedFlow()
+
+    private var pageTurnCount = 0
 
     init {
         scope.launch { load() }
@@ -100,6 +113,9 @@ class ReaderViewModel(
                     _menuVisible.value = false
                 } else {
                     _pageTurns.tryEmit(action)
+                    if (shouldFlash(flashMode.value, ++pageTurnCount)) {
+                        _flashRequests.tryEmit(Unit)
+                    }
                 }
             }
         }

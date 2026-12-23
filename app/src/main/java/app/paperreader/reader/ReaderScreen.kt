@@ -33,10 +33,14 @@ import app.paperreader.data.BookRepository
 import app.paperreader.display.BrightnessWarmthPanel
 import app.paperreader.display.DisplaySettings
 import app.paperreader.display.DisplaySettingsStore
+import app.paperreader.display.FlashMode
 import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -72,7 +76,10 @@ fun ReaderScreen(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope) }
+    val flashMode = remember {
+        displaySettings.settings.map { it.flashMode }.stateIn(scope, SharingStarted.WhileSubscribed(), FlashMode.OFF)
+    }
+    val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope, flashMode) }
     val state by viewModel.state.collectAsState()
     val menuVisible by viewModel.menuVisible.collectAsState()
     val readerSettings by settings.settings.collectAsState(initial = ReaderSettings())
@@ -133,6 +140,8 @@ fun ReaderScreen(
                 onSettingsChange = { next -> scope.launch { displaySettings.update { next } } },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
+
+            FlashOverlay(trigger = viewModel.flashRequests)
         }
     }
 }
