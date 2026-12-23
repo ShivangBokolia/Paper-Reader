@@ -2,6 +2,7 @@ package app.paperreader.reader
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
+import app.paperreader.display.LightPalette
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import kotlinx.coroutines.flow.first
@@ -23,7 +24,7 @@ class ReaderSettingsTest {
 
     @Test
     fun defaults_mapToLiterataStep3Normal() {
-        val prefs = ReaderSettings().toEpubPreferences()
+        val prefs = ReaderSettings().toEpubPreferences(LightPalette)
 
         assertThat(prefs.fontSize).isEqualTo(1.15)
         assertThat(prefs.lineHeight).isEqualTo(1.4)
@@ -33,8 +34,8 @@ class ReaderSettingsTest {
 
     @Test
     fun sizeStepOutOfRange_isClamped() {
-        val tooHigh = ReaderSettings(sizeStep = 9).toEpubPreferences()
-        val tooLow = ReaderSettings(sizeStep = -1).toEpubPreferences()
+        val tooHigh = ReaderSettings(sizeStep = 9).toEpubPreferences(LightPalette)
+        val tooLow = ReaderSettings(sizeStep = -1).toEpubPreferences(LightPalette)
 
         assertThat(tooHigh.fontSize).isEqualTo(2.0)
         assertThat(tooLow.fontSize).isEqualTo(0.8)
@@ -42,7 +43,7 @@ class ReaderSettingsTest {
 
     @Test
     fun justified_mapsToJustify() {
-        val prefs = ReaderSettings(align = Align.JUSTIFIED).toEpubPreferences()
+        val prefs = ReaderSettings(align = Align.JUSTIFIED).toEpubPreferences(LightPalette)
 
         assertThat(prefs.textAlign).isEqualTo(TextAlign.JUSTIFY)
     }

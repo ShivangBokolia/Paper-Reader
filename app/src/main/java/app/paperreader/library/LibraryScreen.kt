@@ -45,19 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.paperreader.data.Book
 import app.paperreader.data.BookFormat
+import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
-
-private val TextBlack = Color(0xFF000000)
-private val SubtleGrey = Color(0xFF777777)
-private val CoverPlaceholderGrey = Color(0xFFCCCCCC)
-private val CardBackground = Color(0xFFEDEAE0)
 
 /**
  * The library (home) screen: grid or list of the user's books, filter and
@@ -68,6 +63,7 @@ private val CardBackground = Color(0xFFEDEAE0)
  */
 @Composable
 fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
+    val palette = LocalAppPalette.current
     val state by viewModel.state.collectAsState()
     val folderUri by viewModel.folderUri.collectAsState()
 
@@ -147,7 +143,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(24.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TextBlack),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = palette.text),
                     ) {
                         Text("+ Add books")
                     }
@@ -165,10 +161,10 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit) {
                     TextButton(onClick = {
                         viewModel.remove(removeId)
                         pendingRemoveId = null
-                    }) { Text("Remove", color = TextBlack) }
+                    }) { Text("Remove", color = palette.text) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel", color = TextBlack) }
+                    TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel", color = palette.text) }
                 },
             )
         }
@@ -183,6 +179,7 @@ private fun LibraryTopBar(
     onRefresh: () -> Unit,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val palette = LocalAppPalette.current
 
     Row(
         modifier = Modifier
@@ -192,16 +189,16 @@ private fun LibraryTopBar(
     ) {
         Text(
             text = "Paper Reader",
-            color = TextBlack,
+            color = palette.text,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
         TextButton(onClick = onToggleGrid) {
-            Text(text = if (grid) "≡" else "⊞", color = TextBlack)
+            Text(text = if (grid) "≡" else "⊞", color = palette.text)
         }
         Box {
             TextButton(onClick = { menuExpanded = true }) {
-                Text(text = "⋮", color = TextBlack)
+                Text(text = "⋮", color = palette.text)
             }
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                 DropdownMenuItem(
@@ -231,6 +228,7 @@ private fun LibraryFilterRow(
     onSortChange: (LibrarySort) -> Unit,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val palette = LocalAppPalette.current
 
     Row(
         modifier = Modifier
@@ -248,7 +246,7 @@ private fun LibraryFilterRow(
         Spacer(modifier = Modifier.weight(1f))
         Box {
             TextButton(onClick = { sortMenuExpanded = true }) {
-                Text(text = "${sortLabel(sort)} ▾", color = TextBlack)
+                Text(text = "${sortLabel(sort)} ▾", color = palette.text)
             }
             DropdownMenu(expanded = sortMenuExpanded, onDismissRequest = { sortMenuExpanded = false }) {
                 LibrarySort.entries.forEach { option ->
@@ -277,7 +275,7 @@ private fun FilterLabel(text: String, selected: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick) {
         Text(
             text = text,
-            color = TextBlack,
+            color = LocalAppPalette.current.text,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
         )
     }
@@ -285,18 +283,20 @@ private fun FilterLabel(text: String, selected: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun FirstLaunchFolderCard(onChooseFolder: () -> Unit, onNotNow: () -> Unit) {
+    val palette = LocalAppPalette.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp)
             .clip(RoundedCornerShape(4.dp))
-            .background(CardBackground),
+            .background(palette.cardBackground),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Pick a folder to watch for new books", color = TextBlack)
+            Text("Pick a folder to watch for new books", color = palette.text)
             Row(modifier = Modifier.padding(top = 12.dp)) {
-                TextButton(onClick = onChooseFolder) { Text("Choose folder", color = TextBlack) }
-                TextButton(onClick = onNotNow) { Text("Not now", color = TextBlack) }
+                TextButton(onClick = onChooseFolder) { Text("Choose folder", color = palette.text) }
+                TextButton(onClick = onNotNow) { Text("Not now", color = palette.text) }
             }
         }
     }
@@ -312,7 +312,7 @@ private fun NoticeBar(text: String, onDismiss: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .combinedClickable(onClick = onDismiss),
     ) {
-        Text(text = text, color = TextBlack)
+        Text(text = text, color = LocalAppPalette.current.text)
     }
 }
 
@@ -338,7 +338,7 @@ private fun BookGridItem(book: Book, onTap: () -> Unit, onLongPress: () -> Unit)
         BookCover(book = book, modifier = Modifier.fillMaxWidth().aspectRatio(0.7f))
         Text(
             text = progressLabel(book),
-            color = SubtleGrey,
+            color = LocalAppPalette.current.subtleText,
             modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
         )
     }
@@ -356,6 +356,8 @@ private fun LibraryList(books: List<Book>, onTap: (Book) -> Unit, onLongPress: (
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) {
+    val palette = LocalAppPalette.current
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -365,10 +367,10 @@ private fun BookListRow(book: Book, onTap: () -> Unit, onLongPress: () -> Unit) 
     ) {
         BookCover(book = book, modifier = Modifier.width(48.dp).aspectRatio(0.7f))
         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(text = book.title, color = TextBlack)
-            Text(text = book.author, color = SubtleGrey)
+            Text(text = book.title, color = palette.text)
+            Text(text = book.author, color = palette.subtleText)
         }
-        Text(text = progressLabel(book), color = SubtleGrey)
+        Text(text = progressLabel(book), color = palette.subtleText)
     }
 }
 
@@ -390,7 +392,7 @@ private fun BookCover(book: Book, modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(CoverPlaceholderGrey),
+                    .background(LocalAppPalette.current.coverPlaceholder),
             )
         }
     }

@@ -22,7 +22,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,6 +30,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.compose.AndroidFragment
 import app.paperreader.data.BookRepository
+import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
 import java.io.File
 import kotlin.math.roundToInt
@@ -46,10 +46,6 @@ import org.readium.r2.shared.ExperimentalReadiumApi
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.util.AbsoluteUrl
-
-private val PageBackground = Color(0xFFF7F5EF)
-private val TextBlack = Color(0xFF000000)
-private val FooterGrey = Color(0xFF999999)
 
 /**
  * The reader screen: opens [bookId] via [viewModel] and, once loaded, hosts Readium's
@@ -91,7 +87,7 @@ fun ReaderScreen(
                 is ReaderState.Loading -> Unit
                 is ReaderState.Error -> Text(
                     text = current.message,
-                    color = TextBlack,
+                    color = LocalAppPalette.current.text,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 )
                 is ReaderState.Ready -> {
@@ -195,13 +191,14 @@ private fun OrientationLockEffect(orientation: OrientationLock) {
 @Composable
 private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewModel, readerSettings: ReaderSettings) {
     val view = LocalView.current
+    val palette = LocalAppPalette.current
     var fragment by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var footerLocator by remember { mutableStateOf(ready.initialLocator) }
 
     val factory = remember(ready.publication) {
         EpubNavigatorFactory(ready.publication).createFragmentFactory(
             initialLocator = ready.initialLocator,
-            initialPreferences = readerSettings.toEpubPreferences(),
+            initialPreferences = readerSettings.toEpubPreferences(palette),
             listener = object : EpubNavigatorFragment.Listener {
                 override fun onExternalLinkActivated(url: AbsoluteUrl) = Unit
             },
@@ -221,15 +218,15 @@ private fun EpubNavigatorHost(ready: ReaderState.Ready, viewModel: ReaderViewMod
         footerLocator?.let { locator ->
             Text(
                 text = footerText(locator),
-                color = FooterGrey,
+                color = palette.footerText,
                 fontSize = 12.sp,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 8.dp),
             )
         }
     }
 
-    LaunchedEffect(fragment, readerSettings) {
-        fragment?.submitPreferences(readerSettings.toEpubPreferences())
+    LaunchedEffect(fragment, readerSettings, palette) {
+        fragment?.submitPreferences(readerSettings.toEpubPreferences(palette))
     }
 
     LaunchedEffect(fragment) {

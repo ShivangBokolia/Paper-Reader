@@ -14,7 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -24,10 +23,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.paperreader.R
-
-private val PanelBackground = Color(0xFFF7F5EF)
-private val TextBlack = Color(0xFF000000)
-private val LabelGrey = Color(0xFF666666)
+import app.paperreader.display.LocalAppPalette
 
 /**
  * The "Aa" display-settings panel: shown only while [visible], anchored to the bottom of the
@@ -49,11 +45,13 @@ fun AaPanel(
 ) {
     if (!visible) return
 
+    val palette = LocalAppPalette.current
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(PanelBackground)
-            .border(width = 1.dp, color = TextBlack)
+            .background(palette.pageBackground)
+            .border(width = 1.dp, color = palette.text)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -176,7 +174,7 @@ private fun Margins.label() = when (this) {
 @Composable
 private fun SettingRow(label: String, content: @Composable () -> Unit) {
     Column {
-        Text(text = label, color = LabelGrey, fontSize = 12.sp)
+        Text(text = label, color = LocalAppPalette.current.subtleText, fontSize = 12.sp)
         Row(
             modifier = Modifier.padding(top = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -195,17 +193,19 @@ private fun OptionChip(
     fontSize: TextUnit = 14.sp,
     fontFamily: FontFamily? = null,
 ) {
+    val palette = LocalAppPalette.current
+
     Box(
         modifier = Modifier
-            .border(width = 1.dp, color = TextBlack, shape = RoundedCornerShape(6.dp))
-            .background(color = if (selected) TextBlack else PanelBackground, shape = RoundedCornerShape(6.dp))
+            .border(width = 1.dp, color = palette.text, shape = RoundedCornerShape(6.dp))
+            .background(color = if (selected) palette.text else palette.pageBackground, shape = RoundedCornerShape(6.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            color = if (selected) PanelBackground else TextBlack,
+            color = if (selected) palette.pageBackground else palette.text,
             fontSize = fontSize,
             fontFamily = fontFamily,
             maxLines = 1,

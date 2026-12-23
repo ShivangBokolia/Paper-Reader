@@ -10,12 +10,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val MenuBarBackground = Color(0xFFF7F5EF)
-private val TextBlack = Color(0xFF000000)
+import app.paperreader.display.LocalAppPalette
 
 /**
  * The reader's top bar: shown only while [visible], with no appear/disappear animation (an
@@ -28,15 +25,17 @@ private val TextBlack = Color(0xFF000000)
 fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit, onAaClick: () -> Unit) {
     if (!visible) return
 
+    val palette = LocalAppPalette.current
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(56.dp)
-            .background(MenuBarBackground),
+            .background(palette.pageBackground),
     ) {
         Text(
             text = "‹ Library",
-            color = TextBlack,
+            color = palette.text,
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(start = 16.dp)
@@ -44,13 +43,13 @@ fun ReaderMenu(visible: Boolean, title: String, onBack: () -> Unit, onAaClick: (
         )
         Text(
             text = title,
-            color = TextBlack,
+            color = palette.text,
             fontSize = 16.sp,
             modifier = Modifier.align(Alignment.Center),
         )
         Text(
             text = "Aa",
-            color = TextBlack,
+            color = palette.text,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp)

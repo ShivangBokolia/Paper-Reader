@@ -1,10 +1,12 @@
 package app.paperreader.reader
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.paperreader.display.AppPalette
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.readium.r2.navigator.epub.EpubPreferences
@@ -51,9 +53,12 @@ val FONT_SIZE_STEPS = listOf(0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0)
  * [ReaderSettings.sizeStep] is clamped to a valid [FONT_SIZE_STEPS] index rather than throwing --
  * a value drifting out of range (e.g. from a future narrower table) should degrade to the nearest
  * valid step, not crash the reader.
+ *
+ * [palette] supplies the navigator's background/text colours (so the EPUB content matches the
+ * app's current light/dark palette) instead of hardcoding light-mode values.
  */
 @OptIn(ExperimentalReadiumApi::class)
-fun ReaderSettings.toEpubPreferences(): EpubPreferences {
+fun ReaderSettings.toEpubPreferences(palette: AppPalette): EpubPreferences {
     val clampedStep = sizeStep.coerceIn(0, FONT_SIZE_STEPS.lastIndex)
     val lineHeight = when (spacing) {
         Spacing.TIGHT -> 1.2
@@ -77,11 +82,8 @@ fun ReaderSettings.toEpubPreferences(): EpubPreferences {
         textAlign = textAlign,
         publisherStyles = false,
         scroll = false,
-        // 0xFFF7F5EF alone infers as Long here (it overflows signed Int as a decimal value, and
-        // Kotlin's hex-literal-fits-as-Int allowance doesn't kick in in this argument position),
-        // so it needs the explicit narrowing Color's Int constructor actually requires.
-        backgroundColor = Color(0xFFF7F5EF.toInt()),
-        textColor = Color(0xFF000000.toInt()),
+        backgroundColor = Color(palette.pageBackground.toArgb()),
+        textColor = Color(palette.text.toArgb()),
     )
 }
 
