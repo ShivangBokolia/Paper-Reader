@@ -5,6 +5,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import app.paperreader.data.BookRepository
 import app.paperreader.data.PaperDatabase
+import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.importing.BookImporter
 import app.paperreader.importing.CoverGenerator
 import app.paperreader.importing.DocumentFileFolderLister
@@ -24,6 +25,9 @@ private val Context.watchedFolderPrefs by preferencesDataStore(name = "watched_f
 
 /** Same one-per-process rule as [watchedFolderPrefs], for the reader's "Aa" display settings. */
 private val Context.readerSettingsPrefs by preferencesDataStore(name = "reader_settings")
+
+/** Same one-per-process rule as [watchedFolderPrefs], for the display settings (brightness, warmth, flash mode, etc.). */
+private val Context.displaySettingsPrefs by preferencesDataStore(name = "display_settings")
 
 /**
  * Hand-rolled composition root: constructs and owns the app's singletons so
@@ -60,6 +64,9 @@ class AppContainer(context: Context) {
 
     /** Persists the reader's "Aa" display settings (font, size, spacing, margins, align, orientation). */
     val settings: ReaderSettingsStore = ReaderSettingsStore(context.readerSettingsPrefs)
+
+    /** Persists display settings (brightness, warmth, flash mode, color covers, dark mode). */
+    val display: DisplaySettingsStore = DisplaySettingsStore(context.displaySettingsPrefs)
 
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an
