@@ -76,8 +76,13 @@ fun ReaderScreen(
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    // Eagerly (not WhileSubscribed): ReaderViewModel.onTap reads flashMode.value synchronously --
+    // it never collects this flow -- so WhileSubscribed's upstream map{} would never see a
+    // subscriber and flashMode.value would stay stuck at the initial FlashMode.OFF forever. Eager
+    // collection runs for as long as `scope` (this composable's own CoroutineScope) is alive,
+    // which is exactly the lifetime flashMode.value needs to stay live for.
     val flashMode = remember {
-        displaySettings.settings.map { it.flashMode }.stateIn(scope, SharingStarted.WhileSubscribed(), FlashMode.OFF)
+        displaySettings.settings.map { it.flashMode }.stateIn(scope, SharingStarted.Eagerly, FlashMode.OFF)
     }
     val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope, flashMode) }
     val state by viewModel.state.collectAsState()

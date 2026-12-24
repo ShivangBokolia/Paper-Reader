@@ -11,7 +11,12 @@ import app.paperreader.data.PaperDatabase
 import app.paperreader.display.FlashMode
 import com.google.common.truth.Truth.assertThat
 import java.io.File
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -155,6 +160,34 @@ class ReaderViewModelTest {
 
         viewModel.onTap(TapAction.TOGGLE_MENU)
         assertThat(viewModel.menuVisible.value).isFalse()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun onTap_withEagerlyCollectedFlashMode_emitsFlashRequest() = runTest {
+        // Mirrors how ReaderScreen.kt actually builds flashMode -- a real upstream
+        // MutableStateFlow fed through stateIn(scope, SharingStarted.Eagerly, ...) -- rather than
+        // a bare MutableStateFlow handed directly, as every other test in this file does.
+        // ReaderViewModel.onTap only ever reads flashMode.value, never collects it, so this is the
+        // one shape that actually exercises whether the upstream source stays collected by the
+        // time onTap runs: with SharingStarted.WhileSubscribed() instead of Eagerly, the upstream
+        // would never see a subscriber and flashMode.value would stay stuck at the initial
+        // FlashMode.OFF forever, so no flash request would ever be emitted and this test would fail.
+        val flashModeSource = MutableStateFlow(FlashMode.EVERY_PAGE)
+        val flashMode = flashModeSource.stateIn(backgroundScope, SharingStarted.Eagerly, FlashMode.OFF)
+        runCurrent() // lets the eager collector actually run before flashMode.value is read
+        assertThat(flashMode.value).isEqualTo(FlashMode.EVERY_PAGE)
+
+        val viewModel = ReaderViewModel("irrelevant-book-id", repo, opener, scope = backgroundScope, flashMode = flashMode)
+
+        var flashRequestCount = 0
+        backgroundScope.launch { viewModel.flashRequests.collect { flashRequestCount++ } }
+        runCurrent() // lets the collector above actually subscribe before onTap emits
+
+        viewModel.onTap(TapAction.NEXT)
+        runCurrent() // lets the collector's resumed continuation actually run and increment the count
+
+        assertThat(flashRequestCount).isEqualTo(1)
     }
 
     private suspend fun insertEpubBook(id: String, title: String = "Minimal Book"): Book {
