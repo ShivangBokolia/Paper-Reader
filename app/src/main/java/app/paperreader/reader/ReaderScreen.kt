@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -389,6 +391,18 @@ private fun EpubNavigatorHost(
 
     LaunchedEffect(fragment, readerSettings, palette) {
         fragment?.submitPreferences(readerSettings.toEpubPreferences(palette))
+    }
+
+    // Re-tints/re-applies every highlight as a grey underlay decoration whenever the persisted
+    // list changes (add/delete, via highlights.observeForBook) or the palette changes (dark-mode
+    // toggle) -- the very first composition already has a highlightList value (initially empty,
+    // then the real list once the Flow emits), so no separate "initial load" case is needed.
+    val highlightList by highlights.observeForBook(bookId).collectAsState(initial = emptyList())
+    LaunchedEffect(fragment, highlightList, palette) {
+        (fragment as? DecorableNavigator)?.applyDecorations(
+            highlightList.toDecorations(palette.highlightTint.toArgb()),
+            "highlights",
+        )
     }
 
     LaunchedEffect(fragment) {

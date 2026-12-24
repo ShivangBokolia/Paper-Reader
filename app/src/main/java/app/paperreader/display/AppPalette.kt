@@ -16,6 +16,7 @@ data class AppPalette(
     val cardBackground: Color,
     val footerText: Color,
     val coverPlaceholder: Color,
+    val highlightTint: Color,
 )
 
 val LightPalette = AppPalette(
@@ -25,6 +26,9 @@ val LightPalette = AppPalette(
     cardBackground = Color(0xFFEDEAE0),
     footerText = Color(0xFF999999),
     coverPlaceholder = Color(0xFFCCCCCC),
+    // A single pinned translucent black -- visible against the cream pageBackground, and not a
+    // colour the user can choose (see the plan's Global Constraints: no per-highlight colour).
+    highlightTint = Color(0x33000000),
 )
 
 val DarkPalette = AppPalette(
@@ -34,6 +38,9 @@ val DarkPalette = AppPalette(
     cardBackground = Color(0xFF1A1A1A),
     footerText = Color(0xFF888888),
     coverPlaceholder = Color(0xFF333333),
+    // Translucent white counterpart of LightPalette.highlightTint -- visible against the black
+    // pageBackground in dark mode.
+    highlightTint = Color(0x33FFFFFF),
 )
 
 /** Defaults to [LightPalette] for any composable that, by mistake, reads it without a provider above. */
