@@ -7,6 +7,8 @@ import app.paperreader.data.BookRepository
 import app.paperreader.data.HighlightRepository
 import app.paperreader.data.MIGRATION_1_2
 import app.paperreader.data.PaperDatabase
+import app.paperreader.dictionary.DictionaryAssetCopier
+import app.paperreader.dictionary.DictionaryLookup
 import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.importing.BookImporter
 import app.paperreader.importing.CoverGenerator
@@ -71,6 +73,9 @@ class AppContainer(context: Context) {
 
     /** Persists display settings (brightness, warmth, flash mode, color covers, dark mode). */
     val display: DisplaySettingsStore = DisplaySettingsStore(context.displaySettingsPrefs)
+
+    /** Offline dictionary lookups, backed by the bundled `dictionary.db` asset. */
+    val dictionary: DictionaryLookup = DictionaryLookup(DictionaryAssetCopier.ensureCopied(context))
 
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an
