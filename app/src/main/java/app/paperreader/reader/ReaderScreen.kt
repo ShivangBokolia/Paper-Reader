@@ -3,11 +3,15 @@
 package app.paperreader.reader
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.ActivityInfo
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -24,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,6 +37,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.compose.AndroidFragment
 import app.paperreader.data.BookRepository
+import app.paperreader.data.HighlightRepository
+import app.paperreader.dictionary.DictionaryCard
+import app.paperreader.dictionary.DictionaryLookup
 import app.paperreader.display.BrightnessWarmthPanel
 import app.paperreader.display.DisplaySettings
 import app.paperreader.display.DisplaySettingsStore
@@ -43,6 +51,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.css.FontStyle
@@ -73,6 +82,8 @@ fun ReaderScreen(
     opener: suspend (File) -> Result<Publication>,
     settings: ReaderSettingsStore,
     displaySettings: DisplaySettingsStore,
+    highlights: HighlightRepository,
+    dictionary: DictionaryLookup,
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -91,6 +102,12 @@ fun ReaderScreen(
     val currentDisplaySettings by displaySettings.settings.collectAsState(initial = DisplaySettings())
     var aaPanelVisible by remember { mutableStateOf(false) }
     var brightnessPanelVisible by remember { mutableStateOf(false) }
+    // Non-null whenever the selection popup's "Dictionary" action has been tapped -- see
+    // SelectionActionModeCallback's onDictionary below. Dismissing the DictionaryCard (or
+    // looking up a new word) resets dictionaryExpanded so a leftover "More" state from a
+    // previous word's card doesn't carry over onto the next one.
+    var dictionaryQuery by remember { mutableStateOf<String?>(null) }
+    var dictionaryExpanded by remember { mutableStateOf(false) }
 
     // Shared by both the AaPanel and the reader footer's click-to-cycle (see EpubNavigatorHost):
     // either one computes the next whole ReaderSettings and hands it here, and this is the only
@@ -121,6 +138,12 @@ fun ReaderScreen(
                         viewModel = viewModel,
                         readerSettings = readerSettings,
                         onSettingsChange = onSettingsChange,
+                        bookId = bookId,
+                        highlights = highlights,
+                        onDictionaryQuery = { word ->
+                            dictionaryExpanded = false
+                            dictionaryQuery = word
+                        },
                     )
                 }
             }
@@ -158,6 +181,25 @@ fun ReaderScreen(
             )
 
             FlashOverlay(trigger = viewModel.flashRequests)
+
+            dictionaryQuery?.let { word ->
+                DictionaryCard(
+                    word = word,
+                    entries = remember(word) { dictionary.lookup(word) },
+                    expanded = dictionaryExpanded,
+                    onExpandToggle = { dictionaryExpanded = !dictionaryExpanded },
+                    onDismiss = {
+                        dictionaryQuery = null
+                        dictionaryExpanded = false
+                    },
+                    // F34's "bottom third of the screen" -- bounded so DictionaryCard's own
+                    // Modifier.verticalScroll (used in its expanded state) actually has a height
+                    // to scroll within, per Task 4's integration note.
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxHeight(0.33f),
+                )
+            }
         }
     }
 }
@@ -245,13 +287,35 @@ private fun EpubNavigatorHost(
     viewModel: ReaderViewModel,
     readerSettings: ReaderSettings,
     onSettingsChange: (ReaderSettings) -> Unit,
+    bookId: String,
+    highlights: HighlightRepository,
+    onDictionaryQuery: (String) -> Unit,
 ) {
     val view = LocalView.current
     val palette = LocalAppPalette.current
+    val context = LocalContext.current
+    val selectionScope = rememberCoroutineScope()
     var fragment by remember { mutableStateOf<EpubNavigatorFragment?>(null) }
     var footerLocator by remember { mutableStateOf(ready.initialLocator) }
     val pace = remember { ReadingPaceTracker() }
     val chapterCount = remember(ready.publication) { ready.publication.readingOrder.size }
+
+    // Captures `fragment` (declared above) by reference -- SelectableNavigator.currentSelection()
+    // always re-fetches whatever `fragment` currently holds at the moment a menu item is tapped,
+    // not the value at construction time (which is still null here, before AndroidFragment below
+    // has even created it).
+    val selectionCallback = remember(bookId) {
+        SelectionActionModeCallback(
+            getSelection = { (fragment as? SelectableNavigator)?.currentSelection() },
+            onHighlight = { locator -> selectionScope.launch { highlights.add(bookId, locator) } },
+            onCopy = { text ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Paper Reader highlight", text))
+            },
+            onDictionary = onDictionaryQuery,
+            scope = selectionScope,
+        )
+    }
 
     val factory = remember(ready.publication) {
         EpubNavigatorFactory(ready.publication).createFragmentFactory(
@@ -260,7 +324,7 @@ private fun EpubNavigatorHost(
             listener = object : EpubNavigatorFragment.Listener {
                 override fun onExternalLinkActivated(url: AbsoluteUrl) = Unit
             },
-            configuration = epubFontConfiguration(),
+            configuration = epubFontConfiguration(selectionCallback),
         )
     }
     remember(factory) {
@@ -351,9 +415,14 @@ private fun EpubNavigatorHost(
  * [FontFamily] here must match [ReaderFont.family] exactly, since that's the string
  * [ReaderSettings.toEpubPreferences] puts into `EpubPreferences.fontFamily` -- a mismatch would
  * have the navigator silently fall back to the publication's own font instead of ours.
+ *
+ * Also wires [selectionActionModeCallback] onto the resulting `Configuration` -- this is the only
+ * way to reach the EPUB navigator's native text-selection `ActionMode`, since it's read once at
+ * fragment creation rather than exposed as something `submitPreferences` can update later.
  */
-private fun epubFontConfiguration(): EpubNavigatorFragment.Configuration =
+private fun epubFontConfiguration(selectionActionModeCallback: SelectionActionModeCallback): EpubNavigatorFragment.Configuration =
     EpubNavigatorFragment.Configuration(servedAssets = listOf("fonts/.*")).apply {
+        this.selectionActionModeCallback = selectionActionModeCallback
         declareFont(cssFamily = "Literata", regular = "Literata-Regular.ttf", italic = "Literata-Italic.ttf", bold = "Literata-Bold.ttf")
         declareFont(
             cssFamily = "Source Serif 4",

@@ -83,6 +83,8 @@ private fun PaperReaderNavHost(container: AppContainer) {
                                 opener = container.publicationOpener::open,
                                 settings = container.settings,
                                 displaySettings = container.display,
+                                highlights = container.highlights,
+                                dictionary = container.dictionary,
                                 onBack = { navController.popBackStack() },
                             )
                         }
