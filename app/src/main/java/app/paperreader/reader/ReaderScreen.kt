@@ -397,7 +397,8 @@ private fun EpubNavigatorHost(
     // list changes (add/delete, via highlights.observeForBook) or the palette changes (dark-mode
     // toggle) -- the very first composition already has a highlightList value (initially empty,
     // then the real list once the Flow emits), so no separate "initial load" case is needed.
-    val highlightList by highlights.observeForBook(bookId).collectAsState(initial = emptyList())
+    val highlightsFlow = remember(bookId) { highlights.observeForBook(bookId) }
+    val highlightList by highlightsFlow.collectAsState(initial = emptyList())
     LaunchedEffect(fragment, highlightList, palette) {
         (fragment as? DecorableNavigator)?.applyDecorations(
             highlightList.toDecorations(palette.highlightTint.toArgb()),
