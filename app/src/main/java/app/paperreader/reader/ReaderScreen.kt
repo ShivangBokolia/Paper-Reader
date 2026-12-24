@@ -23,6 +23,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import androidx.fragment.compose.AndroidFragment
 import app.paperreader.data.BookRepository
 import app.paperreader.data.HighlightRepository
 import app.paperreader.dictionary.DictionaryCard
+import app.paperreader.dictionary.DictionaryEntry
 import app.paperreader.dictionary.DictionaryLookup
 import app.paperreader.display.BrightnessWarmthPanel
 import app.paperreader.display.DisplaySettings
@@ -47,10 +49,12 @@ import app.paperreader.display.FlashMode
 import app.paperreader.display.LocalAppPalette
 import app.paperreader.ui.NoIndication
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
@@ -143,6 +147,11 @@ fun ReaderScreen(
                         onDictionaryQuery = { word ->
                             dictionaryExpanded = false
                             dictionaryQuery = word
+                            // Same bottom-slot mutual exclusion as onBrightnessClick/onAaClick
+                            // below -- DictionaryCard shares Alignment.BottomCenter with both
+                            // panels, so showing it must close whichever one is currently open.
+                            aaPanelVisible = false
+                            brightnessPanelVisible = false
                         },
                     )
                 }
@@ -152,17 +161,24 @@ fun ReaderScreen(
                 visible = menuVisible,
                 title = (state as? ReaderState.Ready)?.title.orEmpty(),
                 onBack = onBack,
-                // Opening one bottom-anchored panel closes the other -- both share the same
-                // Alignment.BottomCenter slot below, so leaving the previous one's visible flag
-                // true would just hide it behind whichever panel is now on top, and it would
-                // silently reappear once that top panel is dismissed.
+                // Opening one bottom-anchored panel closes the other two -- all three (this pair
+                // plus the DictionaryCard driven by dictionaryQuery) share the same
+                // Alignment.BottomCenter slot below, so leaving a previous one's visible flag
+                // true would just hide it behind whichever is now on top, and it would silently
+                // reappear once that top one is dismissed.
                 onBrightnessClick = {
                     brightnessPanelVisible = !brightnessPanelVisible
-                    if (brightnessPanelVisible) aaPanelVisible = false
+                    if (brightnessPanelVisible) {
+                        aaPanelVisible = false
+                        dictionaryQuery = null
+                    }
                 },
                 onAaClick = {
                     aaPanelVisible = !aaPanelVisible
-                    if (aaPanelVisible) brightnessPanelVisible = false
+                    if (aaPanelVisible) {
+                        brightnessPanelVisible = false
+                        dictionaryQuery = null
+                    }
                 },
             )
 
@@ -183,9 +199,17 @@ fun ReaderScreen(
             FlashOverlay(trigger = viewModel.flashRequests)
 
             dictionaryQuery?.let { word ->
+                // dictionary.lookup() is a blocking SQLite read (and, on the very first lookup
+                // ever, a SQLiteDatabase.openDatabase file open) -- produceState hops it onto
+                // Dispatchers.IO so composition itself never blocks on disk I/O, following this
+                // file's existing LaunchedEffect/rememberCoroutineScope convention for anything
+                // that needs a coroutine rather than a plain synchronous remember.
+                val entries by produceState(initialValue = emptyList<DictionaryEntry>(), key1 = word) {
+                    value = withContext(Dispatchers.IO) { dictionary.lookup(word) }
+                }
                 DictionaryCard(
                     word = word,
-                    entries = remember(word) { dictionary.lookup(word) },
+                    entries = entries,
                     expanded = dictionaryExpanded,
                     onExpandToggle = { dictionaryExpanded = !dictionaryExpanded },
                     onDismiss = {
