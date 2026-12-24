@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -71,7 +73,7 @@ fun DictionaryCard(
                     )
                 }
             } else if (!expanded) {
-                // Collapsed card state: headword + "(pos)" + first gloss + "More ›"
+                // Collapsed card state: headword + "(pos)" + first gloss + "More ›" + "✕"
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -91,20 +93,35 @@ fun DictionaryCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Text(
-                        text = "More ›",
-                        color = palette.text,
-                        fontSize = 14.sp,
-                        modifier = Modifier.clickable(onClick = onExpandToggle),
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "More ›",
+                            color = palette.text,
+                            fontSize = 14.sp,
+                            modifier = Modifier.clickable(onClick = onExpandToggle),
+                        )
+                        Text(
+                            text = "✕",
+                            color = palette.text,
+                            fontSize = 14.sp,
+                            modifier = Modifier.clickable(onClick = onDismiss),
+                        )
+                    }
                 }
             } else {
-                // Expanded panel state: all entries with all glosses
+                // Expanded panel state: all entries with all glosses, scrollable
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
                         entries.forEach { entry ->
                             Text(
                                 text = "${entry.lemma}  (${posLabel(entry.pos)})",
