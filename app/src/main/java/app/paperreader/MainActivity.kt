@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -25,8 +26,10 @@ import app.paperreader.display.LocalAppPalette
 import app.paperreader.display.forDarkMode
 import app.paperreader.library.LibraryScreen
 import app.paperreader.library.LibraryViewModel
+import app.paperreader.reader.NotesHighlightsScreen
 import app.paperreader.reader.ReaderScreen
 import app.paperreader.settings.SettingsScreen
+import kotlinx.coroutines.launch
 
 /**
  * Hosts the Compose UI. This must be a [FragmentActivity] (not a plain `ComponentActivity`):
@@ -73,10 +76,19 @@ private fun PaperReaderNavHost(container: AppContainer) {
                             )
                         }
                         composable(
-                            route = "reader/{bookId}",
-                            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                            route = "reader/{bookId}?locator={locatorJson}",
+                            arguments = listOf(
+                                navArgument("bookId") { type = NavType.StringType },
+                                navArgument("locatorJson") {
+                                    type = NavType.StringType
+                                    nullable = true
+                                    defaultValue = null
+                                },
+                            ),
                         ) { backStackEntry ->
                             val bookId = backStackEntry.arguments?.getString("bookId").orEmpty()
+                            val jumpLocatorJson = backStackEntry.arguments?.getString("locatorJson")
+                                ?.let { android.net.Uri.decode(it) }
                             ReaderScreen(
                                 bookId = bookId,
                                 repo = container.books,
@@ -85,6 +97,33 @@ private fun PaperReaderNavHost(container: AppContainer) {
                                 displaySettings = container.display,
                                 highlights = container.highlights,
                                 dictionary = container.dictionary,
+                                jumpLocatorJson = jumpLocatorJson,
+                                onHighlightsClick = { navController.navigate("highlights/$bookId") },
+                                onBack = { navController.popBackStack() },
+                            )
+                        }
+                        composable(
+                            route = "highlights/{bookId}",
+                            arguments = listOf(navArgument("bookId") { type = NavType.StringType }),
+                        ) { backStackEntry ->
+                            val bookId = backStackEntry.arguments?.getString("bookId").orEmpty()
+                            val scope = rememberCoroutineScope()
+                            val highlightsList by container.highlights.observeForBook(bookId)
+                                .collectAsState(initial = emptyList())
+                            // container.books.get is a suspend Room query -- produceState re-runs it
+                            // whenever bookId changes, same convention ReaderScreen's dictionary lookup
+                            // uses for a one-shot suspend read backing a composable value.
+                            val bookTitle by produceState(initialValue = "", key1 = bookId) {
+                                value = container.books.get(bookId)?.title.orEmpty()
+                            }
+                            NotesHighlightsScreen(
+                                bookTitle = bookTitle,
+                                highlights = highlightsList,
+                                onJump = { highlight ->
+                                    navController.navigate("reader/$bookId?locator=${android.net.Uri.encode(highlight.locatorJson)}")
+                                },
+                                onDelete = { highlight -> scope.launch { container.highlights.remove(highlight.id) } },
+                                onExport = {}, // wired in Task 8
                                 onBack = { navController.popBackStack() },
                             )
                         }

@@ -43,6 +43,11 @@ sealed interface ReaderState {
  * [shouldFlash] -- may emit onto [flashRequests] for [FlashOverlay] to replay. [pageTurnCount]
  * is session-scoped: it resets to `0` every time a [ReaderViewModel] is constructed and is never
  * persisted, since it only ever needs to track pages turned within the current reading session.
+ *
+ * [jumpLocatorJson], when non-null and parseable, always wins over the book's saved resume
+ * position as [load]'s `initialLocator` -- this is how Notes & Highlights' "tap to jump" lands
+ * the reader on that highlight's exact locator instead of wherever the reader last left off (see
+ * `MainActivity.kt`'s `"reader/{bookId}?locator={locatorJson}"` route).
  */
 class ReaderViewModel(
     private val bookId: String,
@@ -50,6 +55,7 @@ class ReaderViewModel(
     private val opener: suspend (File) -> Result<Publication>,
     private val scope: CoroutineScope,
     private val flashMode: StateFlow<FlashMode>,
+    private val jumpLocatorJson: String? = null,
 ) {
 
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
@@ -83,9 +89,8 @@ class ReaderViewModel(
             return
         }
 
-        val initialLocator = repo.position(bookId)?.let { json ->
-            runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull()
-        }
+        val initialLocator = jumpLocatorJson?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
+            ?: repo.position(bookId)?.let { json -> runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull() }
 
         _state.value = ReaderState.Ready(publication, initialLocator, book.title)
     }

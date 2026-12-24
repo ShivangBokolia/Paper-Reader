@@ -1,6 +1,8 @@
 package app.paperreader.reader
 
+import app.paperreader.data.Highlight
 import kotlin.math.roundToInt
+import org.json.JSONObject
 import org.readium.r2.shared.publication.Locator
 
 /**
@@ -43,11 +45,7 @@ fun FooterMode.next(): FooterMode {
  */
 fun footerText(mode: FooterMode, locator: Locator, pace: ReadingPaceTracker, chapterCount: Int): String =
     when (mode) {
-        FooterMode.LOCATION -> {
-            val location = locator.locations.position?.toString() ?: "–"
-            val percent = ((locator.locations.totalProgression ?: 0.0) * 100).roundToInt()
-            "Loc $location · $percent%"
-        }
+        FooterMode.LOCATION -> locationLabel(locator)
 
         FooterMode.PAGE_IN_BOOK -> {
             val page = ((locator.locations.totalProgression ?: 0.0) * chapterCount).roundToInt().coerceAtLeast(1)
@@ -76,5 +74,35 @@ fun footerText(mode: FooterMode, locator: Locator, pace: ReadingPaceTracker, cha
 
         FooterMode.NONE -> ""
     }
+
+/**
+ * The "Loc N · P%" string shared by [footerText]'s [FooterMode.LOCATION] case and
+ * [highlightLocationLabel] -- Plan 1's original hardcoded footer format, byte-identical, pinned
+ * by `ReaderFooterTest.location_matchesPlan1Format`.
+ */
+private fun locationLabel(locator: Locator): String {
+    val location = locator.locations.position?.toString() ?: "–"
+    val percent = ((locator.locations.totalProgression ?: 0.0) * 100).roundToInt()
+    return "Loc $location · $percent%"
+}
+
+/**
+ * The same "Loc N · P%" string the reader's own footer shows (see [locationLabel]), computed for
+ * a persisted [Highlight] rather than the navigator's live locator -- so Notes & Highlights'
+ * location column reads identically to what the reader already shows elsewhere. Parses
+ * [Highlight.locatorJson] back into a [Locator] (same pattern `HighlightDecorations.kt`'s
+ * `toDecoration` already uses) to recover the `position` the footer's formula needs, which
+ * [Highlight.progression] alone doesn't carry. Falls back to [Highlight.progression] with no
+ * position ("Loc – · P%") if the stored JSON can't be parsed -- this should never actually
+ * happen, since [Highlight.locatorJson] is always written from a real [Locator].
+ */
+fun highlightLocationLabel(highlight: Highlight): String {
+    val locator = runCatching { Locator.fromJSON(JSONObject(highlight.locatorJson)) }.getOrNull()
+    return if (locator != null) {
+        locationLabel(locator)
+    } else {
+        "Loc – · ${(highlight.progression * 100).roundToInt()}%"
+    }
+}
 
 private const val ESTIMATING = "Estimating…"

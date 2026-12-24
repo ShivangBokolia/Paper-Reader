@@ -22,8 +22,9 @@ import app.paperreader.display.LocalAppPalette
  *
  * "‹ Library" goes back to the library; the book title is centred; "☀" calls
  * [onBrightnessClick], which [ReaderScreen] wires to toggle [app.paperreader.display.BrightnessWarmthPanel]'s
- * visibility, and "Aa" calls [onAaClick], which [ReaderScreen] wires to toggle [AaPanel]'s
- * visibility -- the two sit together at the end of the bar.
+ * visibility, "Aa" calls [onAaClick], which [ReaderScreen] wires to toggle [AaPanel]'s
+ * visibility, and "Highlights" calls [onHighlightsClick], which [ReaderScreen] wires to navigate
+ * to the Notes & Highlights screen -- the three sit together at the end of the bar.
  */
 @Composable
 fun ReaderMenu(
@@ -32,6 +33,7 @@ fun ReaderMenu(
     onBack: () -> Unit,
     onBrightnessClick: () -> Unit,
     onAaClick: () -> Unit,
+    onHighlightsClick: () -> Unit,
 ) {
     if (!visible) return
 
@@ -72,6 +74,11 @@ fun ReaderMenu(
                 text = "Aa",
                 color = palette.text,
                 modifier = Modifier.clickable(onClick = onAaClick),
+            )
+            Text(
+                text = "Highlights",
+                color = palette.text,
+                modifier = Modifier.clickable(onClick = onHighlightsClick),
             )
         }
     }

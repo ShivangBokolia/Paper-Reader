@@ -80,6 +80,12 @@ import org.readium.r2.shared.util.AbsoluteUrl
  * The host [Activity] must be an `androidx.fragment.app.FragmentActivity` -- `AndroidFragment`
  * resolves its `FragmentManager` by walking up from the composition's view to the nearest
  * `FragmentActivity`, and throws if it doesn't find one.
+ *
+ * [jumpLocatorJson] is threaded straight into [ReaderViewModel]'s own parameter of the same name:
+ * non-null (and parseable) always wins over the book's saved resume position, which is how
+ * Notes & Highlights' "tap to jump" (via [onHighlightsClick] navigating to that screen, and its
+ * own `onJump` navigating back here with a locator) lands the reader on that exact highlight
+ * instead of wherever it last left off.
  */
 @Composable
 fun ReaderScreen(
@@ -91,6 +97,8 @@ fun ReaderScreen(
     highlights: HighlightRepository,
     dictionary: DictionaryLookup,
     onBack: () -> Unit,
+    onHighlightsClick: () -> Unit,
+    jumpLocatorJson: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     // Eagerly (not WhileSubscribed): ReaderViewModel.onTap reads flashMode.value synchronously --
@@ -101,7 +109,7 @@ fun ReaderScreen(
     val flashMode = remember {
         displaySettings.settings.map { it.flashMode }.stateIn(scope, SharingStarted.Eagerly, FlashMode.OFF)
     }
-    val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope, flashMode) }
+    val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope, flashMode, jumpLocatorJson) }
     val state by viewModel.state.collectAsState()
     val menuVisible by viewModel.menuVisible.collectAsState()
     val readerSettings by settings.settings.collectAsState(initial = ReaderSettings())
@@ -182,6 +190,7 @@ fun ReaderScreen(
                         dictionaryQuery = null
                     }
                 },
+                onHighlightsClick = onHighlightsClick,
             )
 
             AaPanel(
