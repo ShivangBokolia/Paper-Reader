@@ -74,8 +74,15 @@ class AppContainer(context: Context) {
     /** Persists display settings (brightness, warmth, flash mode, color covers, dark mode). */
     val display: DisplaySettingsStore = DisplaySettingsStore(context.displaySettingsPrefs)
 
-    /** Offline dictionary lookups, backed by the bundled `dictionary.db` asset. */
-    val dictionary: DictionaryLookup = DictionaryLookup(DictionaryAssetCopier.ensureCopied(context))
+    /**
+     * Offline dictionary lookups, backed by the bundled `dictionary.db` asset. Deliberately
+     * `by lazy` rather than the eager `val = ...` every other field here uses: unlike those,
+     * constructing this one does ~34MB of real I/O (decompressing the asset and copying it to
+     * `filesDir`), which nothing needs at app startup - only the first actual dictionary lookup
+     * a reader performs. Deferring it avoids paying that cost on every `AppContainer`
+     * construction (still effectively a singleton - computed once, then cached).
+     */
+    val dictionary: DictionaryLookup by lazy { DictionaryLookup(DictionaryAssetCopier.ensureCopied(context)) }
 
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an
