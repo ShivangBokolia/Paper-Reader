@@ -42,6 +42,14 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 
+    sourceSets {
+        // Room's exported schema history (used by PaperDatabaseMigrationTest's
+        // MigrationTestHelper). Robolectric's `isIncludeAndroidResources` loads assets from
+        // the debug variant's merged assets, not a test-only source set, so this is wired to
+        // the "debug" source set (never shipped in the release build type) rather than "test".
+        getByName("debug").assets.srcDirs(files("$projectDir/schemas"))
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -88,6 +96,7 @@ dependencies {
     testImplementation(libs.truth)
     testImplementation(libs.turbine)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.androidx.compose.bom))
 }

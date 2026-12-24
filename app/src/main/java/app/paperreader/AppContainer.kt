@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
 import app.paperreader.data.BookRepository
+import app.paperreader.data.HighlightRepository
+import app.paperreader.data.MIGRATION_1_2
 import app.paperreader.data.PaperDatabase
 import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.importing.BookImporter
@@ -40,9 +42,11 @@ class AppContainer(context: Context) {
         context,
         PaperDatabase::class.java,
         "paper-reader.db",
-    ).build()
+    ).addMigrations(MIGRATION_1_2).build()
 
     val books: BookRepository = BookRepository(db)
+
+    val highlights: HighlightRepository = HighlightRepository(db.highlightDao())
 
     val importer: BookImporter = BookImporter(
         context = context,
