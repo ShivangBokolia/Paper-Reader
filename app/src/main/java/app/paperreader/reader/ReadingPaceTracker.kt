@@ -12,6 +12,9 @@ package app.paperreader.reader
  * estimate (returns `null`) until at least two samples exist *and* they span at least 10 seconds
  * of wall-clock time: a rate derived from a shorter window, or from a single sample, is too noisy
  * to show the user as a number -- the footer shows "Estimating…" instead (see [footerText]).
+ * Likewise, if the reader has navigated backward since [earliest] was pinned, the raw progression
+ * delta between the two samples is zero or negative -- that's withheld (returns `null`) too,
+ * rather than being clamped up to a tiny positive delta that would produce an absurdly large rate.
  */
 class ReadingPaceTracker {
     private var earliest: Sample? = null
@@ -31,7 +34,9 @@ class ReadingPaceTracker {
         if (first == null || last == null || sampleCount < 2) return null
         if (last.atMillis - first.atMillis < MINIMUM_WINDOW_MILLIS) return null
 
-        val progressionDelta = (last.totalProgression - first.totalProgression).coerceAtLeast(MINIMUM_PROGRESSION_DELTA)
+        val rawProgressionDelta = last.totalProgression - first.totalProgression
+        if (rawProgressionDelta <= 0.0) return null
+        val progressionDelta = rawProgressionDelta.coerceAtLeast(MINIMUM_PROGRESSION_DELTA)
         return (last.atMillis - first.atMillis) / MILLIS_PER_MINUTE / progressionDelta
     }
 

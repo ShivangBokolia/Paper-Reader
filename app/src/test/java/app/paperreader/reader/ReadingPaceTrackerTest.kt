@@ -40,4 +40,17 @@ class ReadingPaceTrackerTest {
 
         assertThat(tracker.estimateMinutesPerUnitProgression()).isEqualTo(20.0)
     }
+
+    @Test
+    fun estimate_withLowerLaterProgression_isNull() {
+        val tracker = ReadingPaceTracker()
+
+        // Reader navigated backward after the first sample: the second sample's totalProgression
+        // is lower, so the raw delta is negative. Without the <= 0 guard, coerceAtLeast would clamp
+        // this up to MINIMUM_PROGRESSION_DELTA and produce an absurdly large rate instead of null.
+        tracker.record(totalProgression = 0.5, atMillis = 0L)
+        tracker.record(totalProgression = 0.2, atMillis = 10_000L)
+
+        assertThat(tracker.estimateMinutesPerUnitProgression()).isNull()
+    }
 }
