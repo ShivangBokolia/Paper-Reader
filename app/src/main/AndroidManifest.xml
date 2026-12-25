@@ -23,6 +23,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Backs HighlightExport.kt's exportIntent: shares an exported highlights Markdown
+             file via the system share sheet without exposing a raw file:// Uri (blocked by
+             FileUriExposedException on modern Android). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
     </application>
 
 </manifest>

@@ -1,5 +1,6 @@
 package app.paperreader
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -28,6 +30,8 @@ import app.paperreader.library.LibraryScreen
 import app.paperreader.library.LibraryViewModel
 import app.paperreader.reader.NotesHighlightsScreen
 import app.paperreader.reader.ReaderScreen
+import app.paperreader.reader.buildExportMarkdown
+import app.paperreader.reader.exportIntent
 import app.paperreader.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
@@ -116,6 +120,7 @@ private fun PaperReaderNavHost(container: AppContainer) {
                             val bookTitle by produceState(initialValue = "", key1 = bookId) {
                                 value = container.books.get(bookId)?.title.orEmpty()
                             }
+                            val context = LocalContext.current
                             NotesHighlightsScreen(
                                 bookTitle = bookTitle,
                                 highlights = highlightsList,
@@ -123,7 +128,11 @@ private fun PaperReaderNavHost(container: AppContainer) {
                                     navController.navigate("reader/$bookId?locator=${android.net.Uri.encode(highlight.locatorJson)}")
                                 },
                                 onDelete = { highlight -> scope.launch { container.highlights.remove(highlight.id) } },
-                                onExport = {}, // wired in Task 8
+                                onExport = {
+                                    val markdown = buildExportMarkdown(bookTitle, highlightsList)
+                                    val intent = exportIntent(context, bookTitle, markdown)
+                                    context.startActivity(Intent.createChooser(intent, "Export highlights"))
+                                },
                                 onBack = { navController.popBackStack() },
                             )
                         }
