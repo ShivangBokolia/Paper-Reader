@@ -366,7 +366,7 @@ private fun OrientationLockEffect(orientation: OrientationLock) {
 internal fun Margins.verticalPadding(): Dp = when (this) {
     Margins.NARROW -> 0.dp
     Margins.NORMAL -> 0.dp
-    Margins.WIDE -> 32.dp
+    Margins.WIDE -> 64.dp
 }
 
 /**

@@ -16,7 +16,7 @@ class MarginsVerticalPaddingTest {
     }
 
     @Test
-    fun wide_has32dpVerticalPadding() {
-        assertThat(Margins.WIDE.verticalPadding()).isEqualTo(32.dp)
+    fun wide_has64dpVerticalPadding() {
+        assertThat(Margins.WIDE.verticalPadding()).isEqualTo(64.dp)
     }
 }
