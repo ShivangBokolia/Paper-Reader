@@ -198,7 +198,8 @@ fun ReaderScreen(
                 visible = aaPanelVisible,
                 settings = readerSettings,
                 onSettingsChange = onSettingsChange,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                onDismiss = { aaPanelVisible = false },
+                modifier = Modifier.fillMaxSize(),
             )
 
             BrightnessWarmthPanel(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,91 +42,100 @@ fun AaPanel(
     visible: Boolean,
     settings: ReaderSettings,
     onSettingsChange: (ReaderSettings) -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (!visible) return
 
     val palette = LocalAppPalette.current
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(palette.pageBackground)
-            .border(width = 1.dp, color = palette.text)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        SettingRow(label = "Font") {
-            ReaderFont.entries.forEach { font ->
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(onClick = onDismiss),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(palette.pageBackground)
+                .border(width = 1.dp, color = palette.text)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SettingRow(label = "Font") {
+                ReaderFont.entries.forEach { font ->
+                    OptionChip(
+                        text = font.label,
+                        selected = settings.font == font,
+                        fontFamily = font.previewFamily(),
+                        onClick = { onSettingsChange(settings.copy(font = font)) },
+                    )
+                }
+            }
+
+            SettingRow(label = "Size") {
+                FONT_SIZE_STEPS.indices.forEach { step ->
+                    OptionChip(
+                        text = "Aa",
+                        selected = settings.sizeStep == step,
+                        fontSize = (12 + step * 2).sp,
+                        onClick = { onSettingsChange(settings.copy(sizeStep = step)) },
+                    )
+                }
+            }
+
+            SettingRow(label = "Spacing") {
+                Spacing.entries.forEach { spacing ->
+                    OptionChip(
+                        text = spacing.label(),
+                        selected = settings.spacing == spacing,
+                        onClick = { onSettingsChange(settings.copy(spacing = spacing)) },
+                    )
+                }
+            }
+
+            SettingRow(label = "Margins") {
+                Margins.entries.forEach { margins ->
+                    OptionChip(
+                        text = margins.label(),
+                        selected = settings.margins == margins,
+                        onClick = { onSettingsChange(settings.copy(margins = margins)) },
+                    )
+                }
+            }
+
+            SettingRow(label = "Align") {
                 OptionChip(
-                    text = font.label,
-                    selected = settings.font == font,
-                    fontFamily = font.previewFamily(),
-                    onClick = { onSettingsChange(settings.copy(font = font)) },
+                    text = "Left",
+                    selected = settings.align == Align.LEFT,
+                    onClick = { onSettingsChange(settings.copy(align = Align.LEFT)) },
+                )
+                OptionChip(
+                    text = "Justified",
+                    selected = settings.align == Align.JUSTIFIED,
+                    onClick = { onSettingsChange(settings.copy(align = Align.JUSTIFIED)) },
                 )
             }
-        }
 
-        SettingRow(label = "Size") {
-            FONT_SIZE_STEPS.indices.forEach { step ->
+            SettingRow(label = "Orientation") {
                 OptionChip(
-                    text = "Aa",
-                    selected = settings.sizeStep == step,
-                    fontSize = (12 + step * 2).sp,
-                    onClick = { onSettingsChange(settings.copy(sizeStep = step)) },
+                    text = "Auto",
+                    selected = settings.orientation == OrientationLock.AUTO,
+                    onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.AUTO)) },
+                )
+                OptionChip(
+                    text = "Portrait",
+                    selected = settings.orientation == OrientationLock.PORTRAIT,
+                    onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.PORTRAIT)) },
+                )
+                OptionChip(
+                    text = "Landscape",
+                    selected = settings.orientation == OrientationLock.LANDSCAPE,
+                    onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.LANDSCAPE)) },
                 )
             }
-        }
-
-        SettingRow(label = "Spacing") {
-            Spacing.entries.forEach { spacing ->
-                OptionChip(
-                    text = spacing.label(),
-                    selected = settings.spacing == spacing,
-                    onClick = { onSettingsChange(settings.copy(spacing = spacing)) },
-                )
-            }
-        }
-
-        SettingRow(label = "Margins") {
-            Margins.entries.forEach { margins ->
-                OptionChip(
-                    text = margins.label(),
-                    selected = settings.margins == margins,
-                    onClick = { onSettingsChange(settings.copy(margins = margins)) },
-                )
-            }
-        }
-
-        SettingRow(label = "Align") {
-            OptionChip(
-                text = "Left",
-                selected = settings.align == Align.LEFT,
-                onClick = { onSettingsChange(settings.copy(align = Align.LEFT)) },
-            )
-            OptionChip(
-                text = "Justified",
-                selected = settings.align == Align.JUSTIFIED,
-                onClick = { onSettingsChange(settings.copy(align = Align.JUSTIFIED)) },
-            )
-        }
-
-        SettingRow(label = "Orientation") {
-            OptionChip(
-                text = "Auto",
-                selected = settings.orientation == OrientationLock.AUTO,
-                onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.AUTO)) },
-            )
-            OptionChip(
-                text = "Portrait",
-                selected = settings.orientation == OrientationLock.PORTRAIT,
-                onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.PORTRAIT)) },
-            )
-            OptionChip(
-                text = "Landscape",
-                selected = settings.orientation == OrientationLock.LANDSCAPE,
-                onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.LANDSCAPE)) },
-            )
         }
     }
 }
