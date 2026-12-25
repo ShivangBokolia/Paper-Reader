@@ -44,10 +44,10 @@ sealed interface ReaderState {
  * is session-scoped: it resets to `0` every time a [ReaderViewModel] is constructed and is never
  * persisted, since it only ever needs to track pages turned within the current reading session.
  *
- * [jumpLocatorJson], when non-null and parseable, always wins over the book's saved resume
- * position as [load]'s `initialLocator` -- this is how Notes & Highlights' "tap to jump" lands
- * the reader on that highlight's exact locator instead of wherever the reader last left off (see
- * `MainActivity.kt`'s `"reader/{bookId}?locator={locatorJson}"` route).
+ * [onJumpRequested] is how Notes & Highlights' "tap to jump" (now hosted as an in-reader overlay,
+ * see `ReaderScreen.kt`) lands the reader on a highlight's exact locator without leaving
+ * composition: it emits onto [jumpRequests], which `EpubNavigatorHost` collects and replays onto
+ * the navigator via `Navigator.go`.
  */
 class ReaderViewModel(
     private val bookId: String,
@@ -55,7 +55,6 @@ class ReaderViewModel(
     private val opener: suspend (File) -> Result<Publication>,
     private val scope: CoroutineScope,
     private val flashMode: StateFlow<FlashMode>,
-    private val jumpLocatorJson: String? = null,
 ) {
 
     private val _state = MutableStateFlow<ReaderState>(ReaderState.Loading)
@@ -69,6 +68,9 @@ class ReaderViewModel(
 
     private val _flashRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val flashRequests: SharedFlow<Unit> = _flashRequests.asSharedFlow()
+
+    private val _jumpRequests = MutableSharedFlow<Locator>(extraBufferCapacity = 1)
+    val jumpRequests: SharedFlow<Locator> = _jumpRequests.asSharedFlow()
 
     private var pageTurnCount = 0
 
@@ -89,8 +91,7 @@ class ReaderViewModel(
             return
         }
 
-        val initialLocator = jumpLocatorJson?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
-            ?: repo.position(bookId)?.let { json -> runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull() }
+        val initialLocator = repo.position(bookId)?.let { json -> runCatching { Locator.fromJSON(JSONObject(json)) }.getOrNull() }
 
         _state.value = ReaderState.Ready(publication, initialLocator, book.title)
     }
@@ -108,6 +109,10 @@ class ReaderViewModel(
                 progress = (locator.locations.totalProgression ?: 0.0).toFloat(),
             )
         }
+    }
+
+    fun onJumpRequested(locator: Locator) {
+        _jumpRequests.tryEmit(locator)
     }
 
     fun onTap(action: TapAction) {

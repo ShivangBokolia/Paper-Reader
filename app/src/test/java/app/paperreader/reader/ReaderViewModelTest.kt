@@ -121,56 +121,16 @@ class ReaderViewModelTest {
     }
 
     @Test
-    fun load_withJumpLocatorJson_prefersItOverSavedPosition() = runTest {
-        val book = insertEpubBook("book-with-jump-locator")
+    fun onJumpRequested_emitsOnJumpRequests() = runTest {
+        val book = insertEpubBook("book-for-jump")
         val publication = opener(File(book.filePath)).getOrThrow()
         val link = publication.readingOrder.first()
-        val baseLocator = requireNotNull(publication.locatorFromLink(link))
-        val savedLocator = baseLocator.copy(locations = baseLocator.locations.copy(totalProgression = 0.2))
-        repo.savePosition(book.id, savedLocator.toJSON().toString(), 0.2f)
-        val jumpLocator = baseLocator.copy(locations = baseLocator.locations.copy(totalProgression = 0.9))
+        val locator = requireNotNull(publication.locatorFromLink(link))
+        val viewModel = ReaderViewModel(book.id, repo, opener, scope = backgroundScope, flashMode = MutableStateFlow(FlashMode.OFF))
 
-        val viewModel = ReaderViewModel(
-            book.id,
-            repo,
-            opener,
-            scope = backgroundScope,
-            flashMode = MutableStateFlow(FlashMode.OFF),
-            jumpLocatorJson = jumpLocator.toJSON().toString(),
-        )
-
-        viewModel.state.test {
-            var item = awaitItem()
-            while (item is ReaderState.Loading) item = awaitItem()
-            val ready = item as ReaderState.Ready
-            assertThat(ready.initialLocator?.locations?.totalProgression).isEqualTo(0.9)
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun load_withNullJumpLocatorJson_fallsBackToSavedPosition() = runTest {
-        val book = insertEpubBook("book-with-null-jump-locator")
-        val publication = opener(File(book.filePath)).getOrThrow()
-        val link = publication.readingOrder.first()
-        val baseLocator = requireNotNull(publication.locatorFromLink(link))
-        val savedLocator = baseLocator.copy(locations = baseLocator.locations.copy(totalProgression = 0.6))
-        repo.savePosition(book.id, savedLocator.toJSON().toString(), 0.6f)
-
-        val viewModel = ReaderViewModel(
-            book.id,
-            repo,
-            opener,
-            scope = backgroundScope,
-            flashMode = MutableStateFlow(FlashMode.OFF),
-            jumpLocatorJson = null,
-        )
-
-        viewModel.state.test {
-            var item = awaitItem()
-            while (item is ReaderState.Loading) item = awaitItem()
-            val ready = item as ReaderState.Ready
-            assertThat(ready.initialLocator?.locations?.totalProgression).isEqualTo(0.6)
+        viewModel.jumpRequests.test {
+            viewModel.onJumpRequested(locator)
+            assertThat(awaitItem()).isEqualTo(locator)
             cancelAndIgnoreRemainingEvents()
         }
     }

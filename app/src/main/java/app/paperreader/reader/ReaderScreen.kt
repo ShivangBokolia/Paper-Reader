@@ -6,7 +6,9 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,9 @@ import app.paperreader.display.DisplaySettings
 import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.display.FlashMode
 import app.paperreader.display.LocalAppPalette
+import app.paperreader.reader.NotesHighlightsScreen
+import app.paperreader.reader.buildExportMarkdown
+import app.paperreader.reader.exportIntentOrNull
 import app.paperreader.ui.NoIndication
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -58,6 +63,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.readium.r2.navigator.DecorableNavigator
 import org.readium.r2.navigator.SelectableNavigator
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
@@ -68,6 +74,7 @@ import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.preferences.FontFamily
 import org.readium.r2.shared.ExperimentalReadiumApi
+import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.util.AbsoluteUrl
 
@@ -83,11 +90,12 @@ import org.readium.r2.shared.util.AbsoluteUrl
  * resolves its `FragmentManager` by walking up from the composition's view to the nearest
  * `FragmentActivity`, and throws if it doesn't find one.
  *
- * [jumpLocatorJson] is threaded straight into [ReaderViewModel]'s own parameter of the same name:
- * non-null (and parseable) always wins over the book's saved resume position, which is how
- * Notes & Highlights' "tap to jump" (via [onHighlightsClick] navigating to that screen, and its
- * own `onJump` navigating back here with a locator) lands the reader on that exact highlight
- * instead of wherever it last left off.
+ * Notes & Highlights is hosted here as a full-screen overlay (see `highlightsVisible` below), the
+ * same convention [AaPanel]/[BrightnessWarmthPanel]/[DictionaryCard] already use -- tapping
+ * "Highlights" never leaves this composable, so [viewModel] (and the [Publication] /
+ * `EpubNavigatorFragment` it owns) is never torn down and re-created the way a separate nav
+ * destination would. Tapping a highlight to jump to it calls [ReaderViewModel.onJumpRequested],
+ * which [EpubNavigatorHost] collects and replays onto the navigator.
  */
 @Composable
 fun ReaderScreen(
@@ -99,8 +107,6 @@ fun ReaderScreen(
     highlights: HighlightRepository,
     dictionary: DictionaryLookup,
     onBack: () -> Unit,
-    onHighlightsClick: () -> Unit,
-    jumpLocatorJson: String? = null,
 ) {
     val scope = rememberCoroutineScope()
     // Eagerly (not WhileSubscribed): ReaderViewModel.onTap reads flashMode.value synchronously --
@@ -111,7 +117,7 @@ fun ReaderScreen(
     val flashMode = remember {
         displaySettings.settings.map { it.flashMode }.stateIn(scope, SharingStarted.Eagerly, FlashMode.OFF)
     }
-    val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope, flashMode, jumpLocatorJson) }
+    val viewModel = remember(bookId) { ReaderViewModel(bookId, repo, opener, scope, flashMode) }
     val state by viewModel.state.collectAsState()
     val menuVisible by viewModel.menuVisible.collectAsState()
     val readerSettings by settings.settings.collectAsState(initial = ReaderSettings())
@@ -124,6 +130,10 @@ fun ReaderScreen(
     // previous word's card doesn't carry over onto the next one.
     var dictionaryQuery by remember { mutableStateOf<String?>(null) }
     var dictionaryExpanded by remember { mutableStateOf(false) }
+    var highlightsVisible by remember { mutableStateOf(false) }
+    var exportError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val highlightsList by remember(bookId) { highlights.observeForBook(bookId) }.collectAsState(initial = emptyList())
 
     // Shared by both the AaPanel and the reader footer's click-to-cycle (see EpubNavigatorHost):
     // either one computes the next whole ReaderSettings and hands it here, and this is the only
@@ -192,7 +202,12 @@ fun ReaderScreen(
                         dictionaryQuery = null
                     }
                 },
-                onHighlightsClick = onHighlightsClick,
+                onHighlightsClick = {
+                    highlightsVisible = true
+                    aaPanelVisible = false
+                    brightnessPanelVisible = false
+                    dictionaryQuery = null
+                },
             )
 
             AaPanel(
@@ -242,6 +257,35 @@ fun ReaderScreen(
                         .let { if (dictionaryExpanded) it.fillMaxHeight(0.33f) else it.wrapContentHeight() },
                 )
             }
+
+            if (highlightsVisible) {
+                NotesHighlightsScreen(
+                    bookTitle = (state as? ReaderState.Ready)?.title.orEmpty(),
+                    highlights = highlightsList,
+                    onJump = { highlight ->
+                        val locator = runCatching { Locator.fromJSON(JSONObject(highlight.locatorJson)) }.getOrNull()
+                        if (locator != null) {
+                            viewModel.onJumpRequested(locator)
+                        }
+                        highlightsVisible = false
+                    },
+                    onDelete = { highlight -> scope.launch { highlights.remove(highlight.id) } },
+                    onExport = {
+                        val markdown = buildExportMarkdown((state as? ReaderState.Ready)?.title.orEmpty(), highlightsList)
+                        val intent = exportIntentOrNull(context, (state as? ReaderState.Ready)?.title.orEmpty(), markdown)
+                        if (intent != null) {
+                            exportError = null
+                            context.startActivity(Intent.createChooser(intent, "Export highlights"))
+                        } else {
+                            exportError = "Couldn't export highlights"
+                        }
+                    },
+                    onBack = { highlightsVisible = false },
+                    exportError = exportError,
+                )
+            }
+
+            BackHandler(enabled = highlightsVisible) { highlightsVisible = false }
         }
     }
 }
@@ -461,6 +505,13 @@ private fun EpubNavigatorHost(
                 TapAction.PREVIOUS -> navigator.goBackward(animated = false)
                 TapAction.TOGGLE_MENU -> Unit
             }
+        }
+    }
+
+    LaunchedEffect(fragment) {
+        val navigator = fragment ?: return@LaunchedEffect
+        viewModel.jumpRequests.collect { locator ->
+            navigator.go(locator, animated = false)
         }
     }
 
