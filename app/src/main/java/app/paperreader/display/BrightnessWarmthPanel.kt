@@ -3,9 +3,12 @@ package app.paperreader.display
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.ripple.RippleAlpha
@@ -68,6 +71,7 @@ fun BrightnessWarmthPanel(
     visible: Boolean,
     settings: DisplaySettings,
     onSettingsChange: (DisplaySettings) -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (!visible) return
@@ -82,56 +86,64 @@ fun BrightnessWarmthPanel(
         LocalIndication provides NoIndication,
         LocalRippleConfiguration provides noRipple,
     ) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .background(palette.pageBackground)
-                .border(width = 1.dp, color = palette.text)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            BrightnessWarmthSlider(
-                label = "Brightness",
-                value = settings.brightnessStep,
-                enabled = true,
-                onValueChange = { step -> onSettingsChange(settings.copy(brightnessStep = step)) },
+        Box(modifier = modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(onClick = onDismiss),
             )
-
-            BrightnessWarmthSlider(
-                label = "Warmth",
-                value = settings.warmthStep,
-                enabled = !settings.warmthSchedule,
-                onValueChange = { step -> onSettingsChange(settings.copy(warmthStep = step)) },
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(palette.pageBackground)
+                    .border(width = 1.dp, color = palette.text)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(text = "Schedule warmth", color = palette.text)
-                Switch(
-                    checked = settings.warmthSchedule,
-                    onCheckedChange = { checked -> onSettingsChange(settings.copy(warmthSchedule = checked)) },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = palette.pageBackground,
-                        checkedTrackColor = palette.text,
-                        checkedBorderColor = palette.text,
-                        checkedIconColor = Color.Transparent,
-                        uncheckedThumbColor = palette.text,
-                        uncheckedTrackColor = palette.pageBackground,
-                        uncheckedBorderColor = palette.text,
-                        uncheckedIconColor = Color.Transparent,
-                        disabledCheckedThumbColor = palette.subtleText,
-                        disabledCheckedTrackColor = palette.cardBackground,
-                        disabledCheckedBorderColor = palette.subtleText,
-                        disabledCheckedIconColor = Color.Transparent,
-                        disabledUncheckedThumbColor = palette.subtleText,
-                        disabledUncheckedTrackColor = palette.cardBackground,
-                        disabledUncheckedBorderColor = palette.subtleText,
-                        disabledUncheckedIconColor = Color.Transparent,
-                    ),
+                BrightnessWarmthSlider(
+                    label = "Brightness",
+                    value = settings.brightnessStep,
+                    enabled = true,
+                    onValueChange = { step -> onSettingsChange(settings.copy(brightnessStep = step)) },
                 )
+
+                BrightnessWarmthSlider(
+                    label = "Warmth",
+                    value = settings.warmthStep,
+                    enabled = !settings.warmthSchedule,
+                    onValueChange = { step -> onSettingsChange(settings.copy(warmthStep = step)) },
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(text = "Schedule warmth", color = palette.text)
+                    Switch(
+                        checked = settings.warmthSchedule,
+                        onCheckedChange = { checked -> onSettingsChange(settings.copy(warmthSchedule = checked)) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = palette.pageBackground,
+                            checkedTrackColor = palette.text,
+                            checkedBorderColor = palette.text,
+                            checkedIconColor = Color.Transparent,
+                            uncheckedThumbColor = palette.text,
+                            uncheckedTrackColor = palette.pageBackground,
+                            uncheckedBorderColor = palette.text,
+                            uncheckedIconColor = Color.Transparent,
+                            disabledCheckedThumbColor = palette.subtleText,
+                            disabledCheckedTrackColor = palette.cardBackground,
+                            disabledCheckedBorderColor = palette.subtleText,
+                            disabledCheckedIconColor = Color.Transparent,
+                            disabledUncheckedThumbColor = palette.subtleText,
+                            disabledUncheckedTrackColor = palette.cardBackground,
+                            disabledUncheckedBorderColor = palette.subtleText,
+                            disabledUncheckedIconColor = Color.Transparent,
+                        ),
+                    )
+                }
             }
         }
     }

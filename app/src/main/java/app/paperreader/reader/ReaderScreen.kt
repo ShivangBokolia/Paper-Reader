@@ -207,7 +207,8 @@ fun ReaderScreen(
                 visible = brightnessPanelVisible,
                 settings = currentDisplaySettings,
                 onSettingsChange = { next -> scope.launch { displaySettings.update { next } } },
-                modifier = Modifier.align(Alignment.BottomCenter),
+                onDismiss = { brightnessPanelVisible = false },
+                modifier = Modifier.fillMaxSize(),
             )
 
             FlashOverlay(trigger = viewModel.flashRequests)
