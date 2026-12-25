@@ -311,6 +311,69 @@ the obvious approach — recorded here in full for transparency:
   file" Review Focus #5 calls for, confirmed by reading the actual file
   content on-device rather than only observing that the share sheet opened.
 
+### Review Focus #3 — `currentSelection()` returning `null`: **verified by code reading only, not device-tested**
+
+This item was missed in the original walkthrough and is being filled in as a
+documentation fix rather than claimed retroactively as something that was
+device-tested at the time. **Not practically testable on-device** for the
+same category of reason Milestone 2 gave for the live sunset/sunrise
+boundary-crossing and the literal 50ms flash capture: the scenario the plan
+describes is a *race* — the system clearing the text selection (e.g. the
+`ActionMode` closing on its own) in the narrow window between the user's tap
+on "Highlight"/"Copy"/"Dictionary" and this callback's `getSelection()` call
+actually running. `adb shell input tap`/`swipe` has no way to land a
+synthetic gesture inside that internal, sub-frame race window on demand —
+there is no lever to pull via adb that reliably forces the navigator's
+selection state to clear at exactly that moment, unlike F29's long-press
+(a gesture with a controllable duration) or the deletion/export flows above
+(ordinary sequential taps). A device *was* reachable while making this fix
+(`adb devices -l` showed the same Tab S5e, serial `R52M60SGDVJ`, as
+`device`/authorized — see the note in "Known outstanding items" below), but
+attempting to script this specific race was not undertaken, for the reason
+just given: there is no reason to expect scripted taps to land in the race
+window any more reliably than they did not land in it during the original
+walkthrough, so doing so would not have produced a meaningful positive or
+negative result either way.
+
+Verified instead by reading `app/src/main/java/app/paperreader/reader/SelectionActionMode.kt`
+directly:
+
+```kotlin
+override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+    scope.launch {
+        val selection = getSelection() ?: return@launch
+        val text = selection.locator.text.highlight.orEmpty()
+        when (item.itemId) {
+            R.id.highlight -> onHighlight(selection.locator)
+            R.id.copy -> onCopy(text)
+            R.id.dictionary -> onDictionary(firstWord(text))
+        }
+        mode.finish()
+    }
+    return true
+}
+```
+
+`getSelection() ?: return@launch` is a structural, compiler-enforced no-op:
+if the suspend lambda returns `null`, the coroutine returns immediately via
+the Elvis operator, before `selection` is dereferenced anywhere, before any
+of `onHighlight`/`onCopy`/`onDictionary` fire, and before `mode.finish()`
+runs. There is no code path after the null check that can throw a
+`NullPointerException` on a cleared selection — the dereference of
+`selection.locator.text` only happens once the non-null branch is already
+established by the Elvis `return@launch`, so a null selection simply ends
+the coroutine with no visible effect (no highlight created, no clipboard
+write, no dictionary card, no crash). This matches the plan's Review Focus
+#3 requirement exactly.
+
+**No unit test exists for this path either.**
+`app/src/test/java/app/paperreader/reader/SelectionActionModeTest.kt` only
+tests the pure `firstWord()` helper function, not
+`SelectionActionModeCallback.onActionItemClicked` or its null-selection
+branch — so, as of this fix, this scenario has zero automated-test coverage
+at any level (unit or device), and is verified here by code reading alone.
+This gap is also called out explicitly in "Known outstanding items" below.
+
 ### General: no crashes for the entire session — **PASS**
 
 `adb logcat -d | grep -i "FATAL EXCEPTION"` → **zero matches** across the
@@ -351,6 +414,22 @@ the session's final state.
 - **Font duplication** and the Readium `Publication` lifecycle note from
   Milestone 1: untouched by this plan, not re-verified here (out of this
   milestone's scope).
+- **Review Focus #3 (`currentSelection()` returning `null`) was never
+  device-tested.** The original walkthrough in this document omitted it
+  entirely; it is addressed above only as a code-reading-only verification,
+  added as a documentation fix after the fact. There is also no unit test
+  of `SelectionActionModeCallback.onActionItemClicked`'s null-selection
+  branch — `SelectionActionModeTest.kt` only covers the pure `firstWord()`
+  function. The `getSelection() ?: return@launch` no-op is confirmed correct
+  by reading `SelectionActionMode.kt`, but the scenario remains untested by
+  any automated test or real device repro; deliberately forcing the
+  underlying `ActionMode`-closing race via scripted `adb` input is not
+  practical for the reasons given above, so this stays a genuine, disclosed
+  verification gap rather than something a future session should expect to
+  casually close with more adb scripting — a dedicated instrumented test or
+  a direct unit test exercising `onActionItemClicked` with a
+  `getSelection` stub returning `null` would be the more productive way to
+  close it.
 
 ## Overall
 
@@ -363,21 +442,33 @@ hand-waved: one is the already-documented pre-existing flake, the other is a
 new one-off that did not reproduce across five additional runs and is
 flagged honestly above as worth a future look, not silently absorbed.
 
-Step 2 is fully positive: every scenario this milestone's own task brief and
-the plan's five Review Focus items name was exercised on the real Tab S5e —
-F29's Highlight/Copy/Dictionary popup, highlight rendering and survival
-across a genuine process kill and cold reopen in both light and dark mode
-(Review Focus #1), Copy landing on the real system clipboard (confirmed via
-a native Android text field after a first verification approach hit a
-device-specific quirk), the dictionary card's real-word/More-expansion/
-no-definition-found paths (F34/F35/F36, Review Focus #4), Notes & Highlights'
-listing/tap-to-jump/long-press-delete-with-live-removal (Review Focus #2),
-and export producing real, correctly-formatted Markdown files for both a
-book with real highlights and one with zero (Review Focus #5). No
-`FATAL EXCEPTION` occurred anywhere in the session. The same system-picker
-limitation from Milestones 1-2 was worked around again (not re-litigated) by
-seeding books directly, disclosed above exactly as it was in Milestone 2.
+Step 2 is positive for **four of the plan's five Review Focus items**,
+device-verified on the real Tab S5e: F29's Highlight/Copy/Dictionary popup,
+highlight rendering and survival across a genuine process kill and cold
+reopen in both light and dark mode (Review Focus #1), Copy landing on the
+real system clipboard (confirmed via a native Android text field after a
+first verification approach hit a device-specific quirk), the dictionary
+card's real-word/More-expansion/no-definition-found paths (F34/F35/F36,
+Review Focus #4), Notes & Highlights' listing/tap-to-jump/long-press-delete-
+with-live-removal (Review Focus #2), and export producing real,
+correctly-formatted Markdown files for both a book with real highlights and
+one with zero (Review Focus #5). No `FATAL EXCEPTION` occurred anywhere in
+the session. The same system-picker limitation from Milestones 1-2 was
+worked around again (not re-litigated) by seeding books directly, disclosed
+above exactly as it was in Milestone 2.
 
-Given a clean Step 1 and a fully-exercised Step 2 with no new blocking
-findings (only one honestly-flagged, non-reproducing test flake worth a
-future look), this milestone check's status is **DONE**.
+**Review Focus #3 (`currentSelection()` returning `null`) was not
+device-tested** — it was omitted from the original walkthrough entirely, and
+is addressed only after the fact, by code reading alone (see the dedicated
+section above and the corresponding "Known outstanding items" entry). This
+is disclosed honestly here rather than folded into the "fully exercised"
+claim above: of the plan's five Review Focus items, four were verified on a
+real device in this session and one (#3) was not, and still has no
+automated test coverage either.
+
+Given a clean Step 1 and a Step 2 that is fully exercised for four of five
+Review Focus items — with the fifth (#3) honestly documented as a
+code-reading-only verification and a disclosed gap, not silently dropped or
+falsely claimed — plus no new blocking findings beyond the one honestly-
+flagged, non-reproducing test flake worth a future look, this milestone
+check's status is **DONE**, with that one disclosed gap carried forward.
