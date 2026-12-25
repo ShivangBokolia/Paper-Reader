@@ -27,6 +27,7 @@ data class DisplaySettings(
     val warmthStep: Int = 0, // 0..24
     val warmthSchedule: Boolean = false,
     val flashMode: FlashMode = FlashMode.OFF,
+    val showStatusBar: Boolean = true,
 )
 
 /**
@@ -82,6 +83,7 @@ class DisplaySettingsStore(private val dataStore: DataStore<Preferences>) {
             prefs[WARMTH_STEP_KEY] = next.warmthStep
             prefs[WARMTH_SCHEDULE_KEY] = next.warmthSchedule
             prefs[FLASH_MODE_KEY] = next.flashMode.name
+            prefs[SHOW_STATUS_BAR_KEY] = next.showStatusBar
         }
     }
 
@@ -94,6 +96,7 @@ class DisplaySettingsStore(private val dataStore: DataStore<Preferences>) {
             warmthStep = this[WARMTH_STEP_KEY] ?: defaults.warmthStep,
             warmthSchedule = this[WARMTH_SCHEDULE_KEY] ?: defaults.warmthSchedule,
             flashMode = this[FLASH_MODE_KEY]?.let { name -> enumOrNull<FlashMode>(name) } ?: defaults.flashMode,
+            showStatusBar = this[SHOW_STATUS_BAR_KEY] ?: defaults.showStatusBar,
         )
     }
 
@@ -107,5 +110,6 @@ class DisplaySettingsStore(private val dataStore: DataStore<Preferences>) {
         val WARMTH_STEP_KEY = intPreferencesKey("display_warmth_step")
         val WARMTH_SCHEDULE_KEY = booleanPreferencesKey("display_warmth_schedule")
         val FLASH_MODE_KEY = stringPreferencesKey("display_flash_mode")
+        val SHOW_STATUS_BAR_KEY = booleanPreferencesKey("display_show_status_bar")
     }
 }

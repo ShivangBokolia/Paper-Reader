@@ -1,5 +1,6 @@
 package app.paperreader.library
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -48,6 +49,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,8 +64,11 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.paperreader.data.Book
 import app.paperreader.data.BookFormat
 import app.paperreader.display.BrightnessWarmthPanel
@@ -87,6 +92,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, dis
     val state by viewModel.state.collectAsState()
     val folderUri by viewModel.folderUri.collectAsState()
     val currentDisplaySettings by displaySettings.settings.collectAsState(initial = DisplaySettings())
+    StatusBarVisibility(visible = currentDisplaySettings.showStatusBar)
     val scope = rememberCoroutineScope()
 
     var pendingRemoveId by remember { mutableStateOf<String?>(null) }
@@ -206,6 +212,27 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenBook: (String) -> Unit, dis
                 },
             )
         }
+    }
+}
+
+/**
+ * Shows or hides just the status bar while the Library screen is composed; restores it on exit.
+ * Unlike the reader's ImmersiveMode, this never touches the navigation bar — Library has never
+ * hidden it, and this setting is scoped to "time and battery" only, per the user's request.
+ */
+@Composable
+private fun StatusBarVisibility(visible: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(visible) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowInsetsControllerCompat(it, view) }
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (visible) {
+            controller?.show(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller?.hide(WindowInsetsCompat.Type.statusBars())
+        }
+        onDispose { controller?.show(WindowInsetsCompat.Type.statusBars()) }
     }
 }
 

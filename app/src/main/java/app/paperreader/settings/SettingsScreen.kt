@@ -106,6 +106,22 @@ fun SettingsScreen(settings: DisplaySettingsStore, onBack: () -> Unit) {
                 )
             }
 
+            // Status bar switch
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text = "Status bar", color = palette.text)
+                Switch(
+                    checked = displaySettings.showStatusBar,
+                    onCheckedChange = { checked ->
+                        scope.launch { settings.update { it.copy(showStatusBar = checked) } }
+                    },
+                    colors = settingsSwitchColors(palette),
+                )
+            }
+
             // Flash on page turn three-way control
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(text = "Flash on page turn", color = palette.text)

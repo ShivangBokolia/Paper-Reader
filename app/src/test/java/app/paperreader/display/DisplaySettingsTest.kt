@@ -24,6 +24,7 @@ class DisplaySettingsTest {
         assertThat(defaults.warmthStep).isEqualTo(0)
         assertThat(defaults.warmthSchedule).isFalse()
         assertThat(defaults.flashMode).isEqualTo(FlashMode.OFF)
+        assertThat(defaults.showStatusBar).isTrue()
     }
 
     @Test
@@ -88,6 +89,7 @@ class DisplaySettingsTest {
             warmthStep = 12,
             warmthSchedule = true,
             flashMode = FlashMode.EVERY_SIX_PAGES,
+            showStatusBar = false,
         )
 
         store.update { updated }
