@@ -52,9 +52,6 @@ import app.paperreader.display.DisplaySettings
 import app.paperreader.display.DisplaySettingsStore
 import app.paperreader.display.FlashMode
 import app.paperreader.display.LocalAppPalette
-import app.paperreader.reader.NotesHighlightsScreen
-import app.paperreader.reader.buildExportMarkdown
-import app.paperreader.reader.exportIntentOrNull
 import app.paperreader.ui.NoIndication
 import java.io.File
 import kotlinx.coroutines.Dispatchers

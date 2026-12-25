@@ -30,8 +30,8 @@ import app.paperreader.display.LocalAppPalette
  * "‹ Library" goes back to the library; the book title is centred; "☀" calls
  * [onBrightnessClick], which [ReaderScreen] wires to toggle [app.paperreader.display.BrightnessWarmthPanel]'s
  * visibility, "Aa" calls [onAaClick], which [ReaderScreen] wires to toggle [AaPanel]'s
- * visibility, and "Highlights" calls [onHighlightsClick], which [ReaderScreen] wires to navigate
- * to the Notes & Highlights screen -- the three sit together at the end of the bar.
+ * visibility, and "Highlights" calls [onHighlightsClick], which [ReaderScreen] wires to show the Notes & Highlights overlay.
+ * The three sit together at the end of the bar.
  */
 @Composable
 fun ReaderMenu(
