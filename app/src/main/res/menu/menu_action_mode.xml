@@ -1,5 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
+<!--
+    This menu is inflated by a plain framework android.view.ActionMode's own
+    android.view.MenuInflater (see SelectionActionModeCallback.onCreateActionMode,
+    `mode?.menuInflater?.inflate(...)`, never an AppCompat ActionMode or its support
+    MenuInflater). Lint's AppCompatResource check fires because the app depends on
+    appcompat transitively (via Material Components), but that check can't see how this
+    specific menu is actually inflated: it just assumes every menu resource wants
+    app:showAsAction once appcompat is anywhere on the classpath. Switching to
+    app:showAsAction here would be silently ignored by the framework inflater actually used
+    (it only reads the android: namespace attribute), which would be a real functional
+    regression dressed up as a lint fix. android:showAsAction is correct and must stay;
+    this is a genuine false positive, suppressed rather than "fixed" into a behavior change.
+-->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="AppCompatResource">
 
     <item
         android:id="@+id/highlight"
