@@ -8,6 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,21 +72,30 @@ fun ReaderMenu(
                 .padding(end = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "☀",
-                color = palette.text,
-                modifier = Modifier.clickable(onClick = onBrightnessClick),
-            )
-            Text(
-                text = "Aa",
-                color = palette.text,
-                modifier = Modifier.clickable(onClick = onAaClick),
-            )
-            Text(
-                text = "Highlights",
-                color = palette.text,
-                modifier = Modifier.clickable(onClick = onHighlightsClick),
-            )
+            IconButton(onClick = onBrightnessClick) {
+                Icon(
+                    imageVector = Icons.Filled.WbSunny,
+                    contentDescription = "Brightness and warmth",
+                    tint = palette.text,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            IconButton(onClick = onAaClick) {
+                Icon(
+                    imageVector = Icons.Filled.TextFields,
+                    contentDescription = "Text and display settings",
+                    tint = palette.text,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            IconButton(onClick = onHighlightsClick) {
+                Icon(
+                    imageVector = Icons.Filled.Bookmark,
+                    contentDescription = "Highlights",
+                    tint = palette.text,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
         }
     }
 }
