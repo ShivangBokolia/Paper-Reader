@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsCompat
@@ -305,6 +306,12 @@ private fun OrientationLockEffect(orientation: OrientationLock) {
     }
 }
 
+internal fun Margins.verticalPadding(): Dp = when (this) {
+    Margins.NARROW -> 0.dp
+    Margins.NORMAL -> 0.dp
+    Margins.WIDE -> 32.dp
+}
+
 /**
  * Hosts the [EpubNavigatorFragment] via `AndroidFragment`, replays [ReaderViewModel.pageTurns]
  * onto it as instant (non-animated) page turns, forwards every locator change back to the view
@@ -373,7 +380,11 @@ private fun EpubNavigatorHost(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AndroidFragment<EpubNavigatorFragment>(modifier = Modifier.fillMaxSize()) { createdFragment ->
+        AndroidFragment<EpubNavigatorFragment>(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = readerSettings.margins.verticalPadding()),
+        ) { createdFragment ->
             fragment = createdFragment
         }
 
