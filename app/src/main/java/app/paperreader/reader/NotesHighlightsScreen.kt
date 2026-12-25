@@ -69,34 +69,28 @@ fun NotesHighlightsScreen(
                 .fillMaxSize()
                 .background(palette.pageBackground),
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = "‹ Back",
                     color = palette.text,
-                    modifier = Modifier.clickable(onClick = onBack),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .clickable(onClick = onBack),
                 )
                 Text(
                     text = bookTitle,
                     color = palette.text,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp),
+                    modifier = Modifier.align(Alignment.Center),
                 )
                 Text(
                     text = "Export",
                     color = palette.text,
-                    modifier = Modifier.clickable(onClick = {
-                        // Same convention as LibraryScreen's onBookTapped: force the notice bar to
-                        // re-show on this new attempt even if its text is identical to one already
-                        // dismissed -- every export failure sets the exact same literal string, so
-                        // without this reset the `exportError != dismissedExportError` guard below
-                        // would silently suppress every failure after the first dismissal.
+                    modifier = Modifier.align(Alignment.CenterEnd).clickable(onClick = {
                         dismissedExportError = null
                         onExport()
                     }),
