@@ -66,6 +66,7 @@ dependencies {
     implementation(libs.androidx.ui.graphics)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     // XML theme Theme.Material3.Light.NoActionBar (used by the manifest/activity) comes
     // from Material Components for Android, not Compose Material3.

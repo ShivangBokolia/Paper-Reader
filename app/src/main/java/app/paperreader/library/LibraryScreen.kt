@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -30,10 +31,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -224,15 +232,30 @@ private fun LibraryTopBar(
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = onToggleGrid) {
-            Text(text = if (grid) "≡" else "⊞", color = palette.text)
+        IconButton(onClick = onToggleGrid) {
+            Icon(
+                imageVector = if (grid) Icons.Filled.List else Icons.Filled.GridView,
+                contentDescription = if (grid) "Switch to list view" else "Switch to grid view",
+                tint = palette.text,
+                modifier = Modifier.size(24.dp),
+            )
         }
-        TextButton(onClick = onToggleBrightnessPanel) {
-            Text(text = "☀", color = palette.text)
+        IconButton(onClick = onToggleBrightnessPanel) {
+            Icon(
+                imageVector = Icons.Filled.WbSunny,
+                contentDescription = "Brightness and warmth",
+                tint = palette.text,
+                modifier = Modifier.size(24.dp),
+            )
         }
         Box {
-            TextButton(onClick = { menuExpanded = true }) {
-                Text(text = "⋮", color = palette.text)
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(
+                    imageVector = Icons.Filled.MoreVert,
+                    contentDescription = "More options",
+                    tint = palette.text,
+                    modifier = Modifier.size(24.dp),
+                )
             }
             DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
                 DropdownMenuItem(
