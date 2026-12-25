@@ -38,7 +38,7 @@ private val Context.displaySettingsPrefs by preferencesDataStore(name = "display
  * screens and activities can reach the database, repository, and importer
  * without a DI framework.
  */
-class AppContainer(context: Context) {
+class AppContainer(private val context: Context) {
 
     val db: PaperDatabase = Room.databaseBuilder(
         context,
@@ -77,20 +77,31 @@ class AppContainer(context: Context) {
     /**
      * Offline dictionary lookups, backed by the bundled `dictionary.db` asset. Deliberately
      * `by lazy` rather than the eager `val = ...` every other field here uses: unlike those,
-     * constructing this one does ~34MB of real I/O (decompressing the asset and copying it to
-     * `filesDir`), which nothing needs at app startup - only the first actual dictionary lookup
-     * a reader performs. Deferring it avoids paying that cost on every `AppContainer`
-     * construction (still effectively a singleton - computed once, then cached).
+     * constructing this one touches [DictionaryAssetCopier.ensureCopied], which is ~34MB of real
+     * I/O (decompressing the asset and copying it to `filesDir`) the *first* time it ever runs for
+     * this install. [onAppStart] already calls `ensureCopied` itself on the app's background
+     * startup scope, so by the time anything forces this lazy, the copy is normally already on
+     * disk and `ensureCopied`'s own exists-and-non-empty check makes this cheap - just opening a
+     * file, not copying one. This stays `by lazy` (rather than moving the `DictionaryLookup`
+     * construction into `onAppStart` too) so a reader can still be opened before `onAppStart`
+     * finishes without blocking on it; worst case then is the same synchronous copy this was
+     * meant to avoid, but only in that race, not on every first-ever reader open.
      */
     val dictionary: DictionaryLookup by lazy { DictionaryLookup(DictionaryAssetCopier.ensureCopied(context)) }
 
     /**
      * Runs once on app start: clears any `.tmp` files left behind by an
      * import that never finished (e.g. the process was killed mid-copy),
-     * then scans the watched folder (if any) for new books.
+     * scans the watched folder (if any) for new books, and pre-warms the
+     * offline dictionary's on-disk copy (see [dictionary]) so opening a
+     * reader never has to do that ~34MB copy itself. Always called from a
+     * background coroutine scope (see [PaperReaderApp]), never the UI
+     * thread, which is exactly why the dictionary copy belongs here rather
+     * than in [dictionary]'s own lazy initializer.
      */
     suspend fun onAppStart() {
         importer.sweepTempFiles()
         watchedFolder.scanAndImport()
+        DictionaryAssetCopier.ensureCopied(context)
     }
 }

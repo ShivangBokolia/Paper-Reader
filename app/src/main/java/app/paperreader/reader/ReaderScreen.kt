@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -227,12 +228,15 @@ fun ReaderScreen(
                         dictionaryQuery = null
                         dictionaryExpanded = false
                     },
-                    // F34's "bottom third of the screen" -- bounded so DictionaryCard's own
-                    // Modifier.verticalScroll (used in its expanded state) actually has a height
-                    // to scroll within, per Task 4's integration note.
+                    // F34's "A 'More' button expands it to a full panel" -- collapsed state sizes
+                    // itself to its (short, fixed-line) content instead of claiming the full
+                    // bottom third up front; expanding grows it to that bottom third, which is
+                    // also what bounds DictionaryCard's own Modifier.verticalScroll (used in its
+                    // expanded state) so there's an actual height to scroll within, per Task 4's
+                    // integration note.
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .fillMaxHeight(0.33f),
+                        .let { if (dictionaryExpanded) it.fillMaxHeight(0.33f) else it.wrapContentHeight() },
                 )
             }
         }

@@ -91,7 +91,15 @@ fun NotesHighlightsScreen(
                 Text(
                     text = "Export",
                     color = palette.text,
-                    modifier = Modifier.clickable(onClick = onExport),
+                    modifier = Modifier.clickable(onClick = {
+                        // Same convention as LibraryScreen's onBookTapped: force the notice bar to
+                        // re-show on this new attempt even if its text is identical to one already
+                        // dismissed -- every export failure sets the exact same literal string, so
+                        // without this reset the `exportError != dismissedExportError` guard below
+                        // would silently suppress every failure after the first dismissal.
+                        dismissedExportError = null
+                        onExport()
+                    }),
                 )
             }
 
