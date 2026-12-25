@@ -131,7 +131,7 @@ fun ReaderScreen(
     // directly.
     val onSettingsChange: (ReaderSettings) -> Unit = { next -> scope.launch { settings.update { next } } }
 
-    ImmersiveMode()
+    ImmersiveMode(showStatusBar = readerSettings.showStatusBar)
     OrientationLockEffect(readerSettings.orientation)
 
     // Same global constraint as LibraryScreen ("No accent colour, no ripples, no elevation"),
@@ -258,15 +258,27 @@ private fun ClosePublicationOnDispose(publication: Publication) {
     }
 }
 
-/** Hides the system bars while reading; restores them when the reader screen is left. */
+/**
+ * Hides the navigation bar unconditionally (always-hidden; not user-controlled) and the status
+ * bar according to [showStatusBar]; restores both when the reader screen is left.
+ *
+ * Keyed on [showStatusBar] (not `Unit`) so toggling it mid-session tears down and re-runs this
+ * effect immediately -- each run's unconditional `onDispose` restores both system bars before the
+ * next run's hide/show calls apply the new choice.
+ */
 @Composable
-private fun ImmersiveMode() {
+private fun ImmersiveMode(showStatusBar: Boolean) {
     val view = LocalView.current
-    DisposableEffect(Unit) {
+    DisposableEffect(showStatusBar) {
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, view) }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        controller?.hide(WindowInsetsCompat.Type.navigationBars())
+        if (showStatusBar) {
+            controller?.show(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller?.hide(WindowInsetsCompat.Type.statusBars())
+        }
         onDispose {
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }

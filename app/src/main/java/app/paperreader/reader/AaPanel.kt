@@ -136,6 +136,19 @@ fun AaPanel(
                     onClick = { onSettingsChange(settings.copy(orientation = OrientationLock.LANDSCAPE)) },
                 )
             }
+
+            SettingRow(label = "Status bar") {
+                OptionChip(
+                    text = "Hidden",
+                    selected = !settings.showStatusBar,
+                    onClick = { onSettingsChange(settings.copy(showStatusBar = false)) },
+                )
+                OptionChip(
+                    text = "Visible",
+                    selected = settings.showStatusBar,
+                    onClick = { onSettingsChange(settings.copy(showStatusBar = true)) },
+                )
+            }
         }
     }
 }

@@ -3,6 +3,7 @@ package app.paperreader.reader
 import androidx.compose.ui.graphics.toArgb
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -43,6 +44,7 @@ data class ReaderSettings(
     val align: Align = Align.LEFT,
     val orientation: OrientationLock = OrientationLock.AUTO,
     val footerMode: FooterMode = FooterMode.LOCATION,
+    val showStatusBar: Boolean = false,
 )
 
 /** Fixed font-size scale: index 3 (the default) is 1.15, i.e. 15% above the navigator's base size. */
@@ -107,6 +109,7 @@ class ReaderSettingsStore(private val dataStore: DataStore<Preferences>) {
             prefs[ALIGN_KEY] = next.align.name
             prefs[ORIENTATION_KEY] = next.orientation.name
             prefs[FOOTER_MODE_KEY] = next.footerMode.name
+            prefs[SHOW_STATUS_BAR_KEY] = next.showStatusBar
         }
     }
 
@@ -122,6 +125,7 @@ class ReaderSettingsStore(private val dataStore: DataStore<Preferences>) {
                 ?: defaults.orientation,
             footerMode = this[FOOTER_MODE_KEY]?.let { name -> enumOrNull<FooterMode>(name) }
                 ?: defaults.footerMode,
+            showStatusBar = this[SHOW_STATUS_BAR_KEY] ?: defaults.showStatusBar,
         )
     }
 
@@ -136,5 +140,6 @@ class ReaderSettingsStore(private val dataStore: DataStore<Preferences>) {
         val ALIGN_KEY = stringPreferencesKey("reader_align")
         val ORIENTATION_KEY = stringPreferencesKey("reader_orientation")
         val FOOTER_MODE_KEY = stringPreferencesKey("reader_footer_mode")
+        val SHOW_STATUS_BAR_KEY = booleanPreferencesKey("reader_show_status_bar")
     }
 }

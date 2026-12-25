@@ -62,6 +62,7 @@ class ReaderSettingsTest {
             margins = Margins.WIDE,
             align = Align.JUSTIFIED,
             orientation = OrientationLock.LANDSCAPE,
+            showStatusBar = true,
         )
 
         store.update { updated }
