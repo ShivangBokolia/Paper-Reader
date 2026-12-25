@@ -52,3 +52,17 @@ fun exportIntent(context: Context, bookTitle: String, markdown: String): Intent 
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
 }
+
+/**
+ * Like [exportIntent], but never throws: [exportIntent]'s `mkdirs()`/`writeText()` against the
+ * app's cache directory can fail with an [java.io.IOException] or [SecurityException] (a full or
+ * otherwise unwritable cache partition), and letting that propagate out of a UI click handler
+ * would crash the app over what is, at worst, a failed share action. Wraps the whole call in
+ * [runCatching] and returns `null` on any failure instead. The caller (`MainActivity`'s "Export"
+ * handler) treats `null` as "show a one-line failure notice" -- the same plain-text-bar
+ * convention `LibraryScreen`'s own `NoticeBar` uses for notices, deliberately not a Material
+ * Snackbar -- rather than attempting any retry, per this plan's "keep it minimal" scope for this
+ * failure path.
+ */
+fun exportIntentOrNull(context: Context, bookTitle: String, markdown: String): Intent? =
+    runCatching { exportIntent(context, bookTitle, markdown) }.getOrNull()

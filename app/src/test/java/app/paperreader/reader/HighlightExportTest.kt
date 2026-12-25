@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import app.paperreader.data.Highlight
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -54,6 +55,23 @@ class HighlightExportTest {
         val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
         assertThat(uri).isNotNull()
         assertThat(uri?.authority).isEqualTo("${context.packageName}.fileprovider")
+    }
+
+    @Test
+    fun exportIntentOrNull_whenWriteFails_returnsNullInsteadOfThrowing() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val bookTitle = "Crash Book"
+        val fileName = bookTitle.filter { it.isLetterOrDigit() || it == ' ' }
+        val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
+        // Pre-create a directory at the exact path exportIntent would try to write the export
+        // file to, so File.writeText fails (you can't write file contents into a path that's
+        // already a directory) -- a real filesystem failure, not a mock, exercising the same
+        // IOException path a full/unwritable cache partition would hit.
+        File(exportsDir, "$fileName.md").mkdirs()
+
+        val intent = exportIntentOrNull(context, bookTitle, buildExportMarkdown(bookTitle, emptyList()))
+
+        assertThat(intent).isNull()
     }
 
     private fun testHighlight(id: String, text: String, chapterTitle: String?, progression: Double) = Highlight(

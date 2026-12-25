@@ -41,6 +41,12 @@ import app.paperreader.ui.NoIndication
  * convention `LibraryScreen`'s book-removal flow already uses -- a real confirm step, never
  * delete-on-long-press) whose "Delete" calls [onDelete]. "‹ Back" matches `SettingsScreen`'s own
  * back control; "Export" is wired to real export logic in Task 8.
+ *
+ * [exportError], when non-null, shows a one-line [ExportErrorBar] -- the same plain-text-bar
+ * convention `LibraryScreen`'s own `NoticeBar` uses for notices, deliberately not a Material
+ * Snackbar -- for when `HighlightExport.kt`'s `exportIntentOrNull` fails (a full/unwritable
+ * cache partition) rather than letting that crash the app. Tapping the bar dismisses it, same as
+ * `NoticeBar`.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -51,9 +57,11 @@ fun NotesHighlightsScreen(
     onDelete: (Highlight) -> Unit,
     onExport: () -> Unit,
     onBack: () -> Unit,
+    exportError: String? = null,
 ) {
     val palette = LocalAppPalette.current
     var pendingDelete by remember { mutableStateOf<Highlight?>(null) }
+    var dismissedExportError by remember { mutableStateOf<String?>(null) }
 
     CompositionLocalProvider(LocalIndication provides NoIndication) {
         Column(
@@ -85,6 +93,10 @@ fun NotesHighlightsScreen(
                     color = palette.text,
                     modifier = Modifier.clickable(onClick = onExport),
                 )
+            }
+
+            if (exportError != null && exportError != dismissedExportError) {
+                ExportErrorBar(text = exportError, onDismiss = { dismissedExportError = exportError })
             }
 
             if (highlights.isEmpty()) {
@@ -120,6 +132,23 @@ fun NotesHighlightsScreen(
                 },
             )
         }
+    }
+}
+
+/**
+ * A plain one-line text bar, deliberately not styled as a Material Snackbar -- same convention
+ * `LibraryScreen`'s own `NoticeBar` uses for notices.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ExportErrorBar(text: String, onDismiss: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .combinedClickable(onClick = onDismiss),
+    ) {
+        Text(text = text, color = LocalAppPalette.current.text)
     }
 }
 
