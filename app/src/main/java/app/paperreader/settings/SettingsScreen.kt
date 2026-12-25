@@ -58,20 +58,19 @@ fun SettingsScreen(settings: DisplaySettingsStore, onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             // Header with back button
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = "‹ Back",
                     color = palette.text,
-                    modifier = Modifier.clickable(onClick = onBack),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .clickable(onClick = onBack),
                 )
                 Text(
                     text = "Settings",
                     color = palette.text,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
 
